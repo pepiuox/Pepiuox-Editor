@@ -41,6 +41,46 @@ $userName = (string) ($authUser['username'] ?? $authUser['email'] ?? 'Mi cuenta'
 $userRole = (string) ($authUser['role'] ?? \App\Core\Session::get('user_role') ?? 'Usuario');
 $userInitial = function_exists('mb_substr') ? mb_substr($userName, 0, 1) : substr($userName, 0, 1);
 $userInitial = strtoupper($userInitial !== '' ? $userInitial : 'U');
+
+// ── Las tres piezas sueltas de la página ───────────────────────────────────
+//
+// El controlador entrega el HTML por un lado y el CSS, el JS y el PHP por otro.
+// Aquí se decide dónde va cada una, porque este archivo es el único que conoce
+// el documento completo:
+//
+//   CSS  → un `<style>` propio dentro de `<head>`  (antes iba en el `<body>`)
+//   PHP  → justo debajo de <body>                  (lo ejecuta PagePhpSnippet)
+//   JS   → un `<script>` propio al final de `<body>`
+//
+// Si una pieza viene vacía, no se imprime nada: ni `<style>` ni `<script>` ni
+// hueco. Un bloque vacío en el documento es una etiqueta que no aporta y que
+// además puede confundir al siguiente que lea el HTML.
+$pageCss = trim((string) ($pageCss ?? ''));
+$pageJs  = trim((string) ($pageJs ?? ''));
+$pagePhp = (string) ($pagePhp ?? '');
+
+// El pie compuesto con el constructor visual también trae HTML, CSS y JS. Se
+// resuelve aquí, antes de imprimir el `<head>`, para que su hoja pueda viajar
+// con la de la página y no quedarse en mitad del cuerpo. El pie por campos no
+// trae nada de esto: en ese caso las variables siguen vacías.
+$footer     = \App\Services\FooterContentService::all();
+$pieFooter  = null;
+
+if (\App\Services\FooterContentService::usesBuilder()) {
+    $pie        = \App\Services\FooterContentService::builder();
+    $pieFooter  = (new PageRenderer())->pageAssets([
+        'id'          => 0,
+        'slug'        => 'footer',
+        'title'       => 'Pie de página',
+        'description' => '',
+        'content_html' => $pie['html'],
+        'content_css'  => $pie['css'],
+        'content_js'   => $pie['js'],
+    ]);
+
+    $pageCss = trim($pageCss . "\n" . $pieFooter['css']);
+    $pageJs  = trim($pageJs . "\n" . $pieFooter['js']);
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?= e($siteLanguage) ?>" data-bs-theme="<?= \App\Services\PublicThemeService::isDark() ? 'dark' : 'light' ?>">
@@ -700,8 +740,29 @@ $userInitial = strtoupper($userInitial !== '' ? $userInitial : 'U');
     // El layout del panel no incluye esta hoja en ningún caso.
     ?>
     <link rel="stylesheet" href="<?= e(public_theme_css_url()) ?>">
+
+    <?php
+    // CSS de la página (y del pie, si se compuso con el constructor). Su propia
+    // etiqueta `<style>`, dentro del `<head>` y después de todo lo del sistema:
+    // la página manda sobre el tema, igual que cuando la hoja viajaba al final
+    // del documento. Si no hay CSS, no se imprime la etiqueta.
+    ?>
+    <?php if ($pageCss !== ''): ?>
+    <style id="page-css"><?= $pageCss ?></style>
+    <?php endif; ?>
 </head>
 <body class="public-site">
+    <?php
+    // PHP de la página, justo debajo de <body>. Se ejecuta antes que el resto
+    // del marcado, así que lo que imprima queda al principio del cuerpo y sus
+    // variables pueden afectar a lo que venga después. `PagePhpSnippet` lo
+    // envuelve en búfer, registra los errores en el log y no los muestra al
+    // visitante. Interruptor del dueño: `public_page_php` en config/config.php.
+    // Sin PHP guardado no se ejecuta nada.
+    ?>
+    <?php if (trim($pagePhp) !== ''): ?>
+    <?= \App\Services\PagePhpSnippet::render($pagePhp, (string) ($pageSlug ?? '')) ?>
+    <?php endif; ?>
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-main sticky-top" id="siteNav" aria-label="Navegación principal">
         <div class="container">
@@ -805,10 +866,8 @@ $userInitial = strtoupper($userInitial !== '' ? $userInitial : 'U');
 
     <!-- Footer -->
     <?php
-    // Contenido del pie, editable desde Configuración → Pie de página.
-    // Los valores por defecto viven en el servicio, así que el pie se ve completo
-    // aunque nadie haya guardado nada todavía.
-    $footer = \App\Services\FooterContentService::all();
+    // El contenido del pie (`$footer`) ya está resuelto arriba, junto con las
+    // piezas del constructor visual, porque su CSS tiene que llegar al `<head>`.
 
     // Marcadores del copyright: se sustituyen al pintar para que el texto
     // guardado siga siendo legible y no se quede con un año viejo.
@@ -820,22 +879,17 @@ $userInitial = strtoupper($userInitial !== '' ? $userInitial : 'U');
     ?>
     <footer class="footer">
         <div class="container">
-            <?php if (\App\Services\FooterContentService::usesBuilder()): ?>
+            <?php if ($pieFooter !== null): ?>
                 <?php
-                // Pie compuesto con el constructor visual. Se pinta con el mismo
-                // saneador que las páginas (`PageRenderer`): el HTML viene del
-                // editor y no debe poder inyectar scripts a mano.
-                $pie = \App\Services\FooterContentService::builder();
-                echo (new \App\Services\PageRenderer())->buildPageHtml([
-                    'id'          => 0,
-                    'slug'        => 'footer',
-                    'title'       => 'Pie de página',
-                    'description' => '',
-                    'content_html'=> $pie['html'],
-                    'content_css' => $pie['css'],
-                    'content_js'  => $pie['js'],
-                ]);
+                // Pie compuesto con el constructor visual. El HTML viene ya
+                // saneado por `PageRenderer::pageAssets()` (el mismo saneador
+                // que las páginas): el editor no debe poder inyectar scripts a
+                // mano. Su CSS y su JS se imprimen en el `<head>` y al final del
+                // `<body>`, no aquí.
                 ?>
+                <div class="page-content" data-page-id="0" data-page-slug="footer">
+                    <div class="page-body"><?= $pieFooter['html'] ?></div>
+                </div>
             <?php else: ?>
             <div class="row g-4">
                 <div class="col-lg-4">
@@ -1009,5 +1063,16 @@ $userInitial = strtoupper($userInitial !== '' ? $userInitial : 'U');
     // no ha decidido.
     include VIEWS_PATH . '/partials/cookie-banner.php';
     ?>
+
+    <?php
+    // JavaScript de la página (y del pie compuesto). Su propia etiqueta
+    // `<script>`, la última del documento, justo antes de `</body>`: aquí el DOM
+    // ya está completo, así que no hace falta envolverlo en `DOMContentLoaded`
+    // ni adelantar código que consulta elementos. Si la página no tiene JS, no
+    // se imprime la etiqueta.
+    ?>
+    <?php if ($pageJs !== ''): ?>
+    <script id="page-js"><?= $pageJs ?></script>
+    <?php endif; ?>
 </body>
 </html>

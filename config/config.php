@@ -104,4 +104,18 @@ return [
     //
     // Genera uno con: php -r "echo bin2hex(random_bytes(24)), PHP_EOL;"
     'cron_token' => (string) (env('CRON_TOKEN') ?? ''),
+
+    // ¿Se ejecuta el PHP guardado en `pages.content_php`?
+    //
+    // El layout público imprime el resultado de ese bloque justo debajo de
+    // `<body>` (ver `App\Services\PagePhpSnippet`). Eso significa que quien
+    // pueda editar una página puede ejecutar código en el servidor: es una
+    // capacidad real, no un formateador de texto.
+    //
+    // Activado por defecto porque el editor ofrece el campo y guardarlo sin
+    // ejecutarlo sería engañoso. Para apagarlo sin tocar código:
+    // PUBLIC_PAGE_PHP=false en `01-TOOLS/mysql/.env` o en el entorno.
+    'public_page_php' => env('PUBLIC_PAGE_PHP') === null
+        ? true
+        : (bool) filter_var((string) env('PUBLIC_PAGE_PHP'), FILTER_VALIDATE_BOOLEAN),
 ];

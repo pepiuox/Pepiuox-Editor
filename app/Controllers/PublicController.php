@@ -57,6 +57,11 @@ class PublicController
      * `renderStandalone` porque esa vista no es un documento completo: solo
      * devuelve su HTML para inyectarlo como contenido.
      *
+     * La hoja de la portada vive en `public.landing_styles`, aparte, para que el
+     * layout la imprima en el `<head>` como cualquier otro CSS de página. Antes
+     * viajaba en un `<style>` dentro del propio marcado, es decir, en mitad del
+     * `<body>`.
+     *
      * @since 2026-10-31
      */
     private function renderLanding(): void
@@ -68,11 +73,13 @@ class PublicController
             'appName' => SiteSettings::name(),
         ]);
 
+        $css = View::renderStandalone('public.landing_styles');
+
         $this->renderLayout([
             'title'       => (string) ($landing['hero_title'] ?? ''),
             'description' => (string) ($landing['hero_subtitle'] ?? ''),
             'slug'        => 'inicio',
-        ], $this->renderer->getMenu(), $content);
+        ], $this->renderer->getMenu(), $content, ['css' => $css]);
     }
 
     /**
@@ -104,15 +111,19 @@ class PublicController
      */
     private function renderPage(array $page): void
     {
-        // Construir HTML de la página
+        // El HTML va al cuerpo; el CSS, el JS y el PHP de la página viajan
+        // aparte porque cada uno tiene su sitio en el documento. Concatenarlos
+        // todos en `$content` era lo que metía el `<style>` de la página dentro
+        // del `<body>` y su `<script>` antes del pie.
         $content = $this->renderer->buildPageHtml($page);
+        $assets  = $this->renderer->pageAssets($page);
 
         // Obtener menú: se resuelve para ESTA página (menú asignado → principal
         // de la ubicación → menú automático).
         $menu = $this->renderer->menuForPage($page);
 
         // Renderizar la vista completa
-        $this->renderLayout($page, $menu, $content);
+        $this->renderLayout($page, $menu, $content, $assets);
     }
 
     /**
@@ -121,8 +132,15 @@ class PublicController
      * La navbar decide sus acciones con Auth::check():
      *  - Visitante: «Iniciar sesión» y «Crear cuenta».
      *  - Con sesión: acceso al panel de administración, sin ingreso ni registro.
+     *
+     * @param array<string, mixed>  $page    Título, descripción y slug.
+     * @param array<int, mixed>     $menu    Árbol de menú ya resuelto.
+     * @param string                $content Markup del cuerpo de la página.
+     * @param array{html?: string, css?: string, js?: string, php?: string} $assets
+     *        Piezas sueltas de la página. Las que falten se tratan como vacías
+     *        y el layout no las imprime.
      */
-    private function renderLayout(array $page, array $menu, string $content): void
+    private function renderLayout(array $page, array $menu, string $content, array $assets = []): void
     {
         $isLoggedIn = Auth::check();
 
@@ -137,6 +155,10 @@ class PublicController
             ],
             'menu'     => $menu,
             'content'  => $content,
+            // CSS → `<head>`, PHP → justo bajo `<body>`, JS → final de `<body>`.
+            'pageCss'  => (string) ($assets['css'] ?? ''),
+            'pageJs'   => (string) ($assets['js'] ?? ''),
+            'pagePhp'  => (string) ($assets['php'] ?? ''),
             // El nombre sale de Configuración → General → «Nombre del Sitio».
             'appName'  => SiteSettings::name(),
             'authUser' => $isLoggedIn ? Auth::user() : null,

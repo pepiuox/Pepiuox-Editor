@@ -2581,11 +2581,20 @@ function preview() {
         }
     }
 
+    // El marcado guardado puede venir envuelto en <body>: dentro de otro <body>
+    // el navegador descarta el interior. Se retira, igual que hace el sitio
+    // publicado.
+    html = html.replace(/<\/?body[^>]*>/gi, '');
+
+    // El CSS va en su propio <style> dentro del <head> y el JS en su propio
+    // <script> al final del <body>. Si una pieza está vacía no se imprime su
+    // etiqueta: un bloque vacío no aporta y oculta el problema.
     var doc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1">'
         + '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">'
         + '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">'
-        + '<style>' + css + '</style></head><body>' + html
+        + (css ? '<style>' + css + '</style>' : '')
+        + '</head><body>' + html
         + (js ? '<script>' + js + '<\/script>' : '')
         + '</body></html>';
 

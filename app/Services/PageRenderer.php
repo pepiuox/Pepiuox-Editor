@@ -103,16 +103,15 @@ class PageRenderer
         if (isset($page['content_html']) && !empty($page['content_html'])) {
             $page['content_html'] = $this->processContent($page['content_html']);
         }
-        
-        // Procesar CSS y JS
-        if (isset($page['content_css']) && !empty($page['content_css'])) {
-            $page['content_css'] = $this->optimizeCss($page['content_css']);
-        }
-        
-        if (isset($page['content_js']) && !empty($page['content_js'])) {
-            $page['content_js'] = $this->optimizeJs($page['content_js']);
-        }
-        
+
+        // El CSS y el JS se guardan tal cual se escribieron. Aquí vivían dos
+        // «optimizadores» con expresiones regulares que rompían código válido:
+        // el de JS borraba desde `//` hasta el final de la línea (cualquier
+        // `https://…` dentro de una cadena quedaba mutilado) y el de CSS
+        // colapsaba todos los espacios, también los de dentro de una cadena
+        // (`content: " "` pasaba a `content:""`). Minificar sin analizar el
+        // código no es seguro, así que el contenido se emite como está.
+
         return $page;
     }
 
@@ -201,33 +200,20 @@ class PageRenderer
     }
 
     /**
-     * Optimiza CSS
+     * Impide que un fragmento cierre la etiqueta que lo contiene.
+     *
+     * El CSS y el JS de una página se imprimen sin escapar: son código, no
+     * texto. Pero si el propio código llevase, por ejemplo, `</script>`, el
+     * navegador cerraría ahí el bloque y lo que viniera detrás se interpretaría
+     * como marcado. Se escapa solo la secuencia de cierre (`</` → `<\/`), que
+     * el navegador ya no reconoce como fin de etiqueta.
+     *
+     * @param string $code Contenido guardado.
+     * @param string $tag  Etiqueta que lo envuelve (`style` o `script`).
      */
-    private function optimizeCss(string $css): string
+    private function neutralizeClosingTag(string $code, string $tag): string
     {
-        // Eliminar comentarios
-        $css = preg_replace('/\/\*.*?\*\//s', '', $css);
-        
-        // Eliminar espacios innecesarios
-        $css = preg_replace('/\s+/', ' ', $css);
-        $css = preg_replace('/\s*([{}:;,])\s*/', '$1', $css);
-        
-        return $css;
-    }
-
-    /**
-     * Optimiza JavaScript (básico)
-     */
-    private function optimizeJs(string $js): string
-    {
-        // Eliminar comentarios
-        $js = preg_replace('/\/\/.*$/m', '', $js);
-        $js = preg_replace('/\/\*.*?\*\//s', '', $js);
-        
-        // Eliminar espacios innecesarios
-        $js = preg_replace('/\s+/', ' ', $js);
-        
-        return $js;
+        return (string) preg_replace('#</\s*' . preg_quote($tag, '#') . '#i', '<\/' . $tag, $code);
     }
 
     /**
@@ -424,7 +410,52 @@ class PageRenderer
     }
 
     /**
-     * Construye el HTML completo de una página
+     * Descompone el contenido guardado de una página en sus cuatro piezas.
+     *
+     * Cada pieza va a un sitio distinto del documento público y por eso se
+     * entrega por separado, en lugar de devolver una sola cadena:
+     *
+     *   - `html` → dentro de `<body>`.
+     *   - `css`  → en un `<style>` propio dentro de `<head>`.
+     *   - `js`   → en un `<script>` propio al final de `<body>`.
+     *   - `php`  → justo debajo de `<body>` (lo ejecuta `PagePhpSnippet`).
+     *
+     * Antes las cuatro se concatenaban dentro del `<body>`, así que la hoja de
+     * estilos de la página viajaba dentro del contenido y su JavaScript se
+     * ejecutaba antes del pie.
+     *
+     * @param array<string, mixed> $page Fila de `pages` o equivalente.
+     * @return array{html: string, css: string, js: string, php: string}
+     */
+    public function pageAssets(array $page): array
+    {
+        $html = (string) ($page['content_html'] ?? '');
+        $css  = trim((string) ($page['content_css'] ?? ''));
+        $js   = trim((string) ($page['content_js'] ?? ''));
+        $php  = trim((string) ($page['content_php'] ?? ''));
+
+        // El constructor visual guarda el documento envuelto en `<body>`. Un
+        // `<body>` dentro de otro `<body>` hace que el navegador descarte el
+        // interior, así que las etiquetas se retiran y el contenido se queda.
+        $html = (string) preg_replace('#</?\s*body[^>]*>#i', '', $html);
+        $html = $this->sanitizeHtml($html);
+
+        return [
+            'html' => trim($html),
+            'css'  => $this->neutralizeClosingTag($css, 'style'),
+            'js'   => $this->neutralizeClosingTag($js, 'script'),
+            'php'  => $php,
+        ];
+    }
+
+    /**
+     * Construye el HTML del cuerpo de una página.
+     *
+     * Devuelve **solo** marcado: el CSS, el JS y el PHP de la página ya no se
+     * cuelgan de aquí. Quien decide dónde va cada pieza es el layout público,
+     * que es el único que conoce el documento completo (ver `pageAssets()`).
+     *
+     * @param array<string, mixed> $page Fila de `pages` o equivalente.
      */
     public function buildPageHtml(array $page): string
     {
@@ -432,40 +463,23 @@ class PageRenderer
             return '<div class="page-content"><p>Página no disponible</p></div>';
         }
 
-        $title = htmlspecialchars($page['title'] ?? 'Sin título', ENT_QUOTES, 'UTF-8');
-        $desc = htmlspecialchars($page['description'] ?? '', ENT_QUOTES, 'UTF-8');
-        $slug = $this->sanitizeSlug($page['slug'] ?? '');
-        $css = (string)($page['content_css'] ?? '');
-        $html = (string)($page['content_html'] ?? '');
-        $js = (string)($page['content_js'] ?? '');
+        $piezas = $this->pageAssets($page);
+        $slug   = $this->sanitizeSlug((string) ($page['slug'] ?? ''));
+        $id     = (int) ($page['id'] ?? 0);
 
-        // Si no hay contenido HTML, mostrar mensaje
-        if (empty($html) && empty($css) && empty($js)) {
-            return '<div class="page-content"><p>Esta página está en construcción.</p></div>';
+        $apertura = '<div class="page-content" data-page-id="' . $id
+            . '" data-page-slug="' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '">';
+        $cierre   = '</div>';
+
+        // Sin HTML no hay nada que enseñar: el mensaje de reserva es el único
+        // caso en que se pinta algo que el autor no escribió.
+        if ($piezas['html'] === '') {
+            return $apertura
+                . '<div class="page-body"><p>Esta página está en construcción.</p></div>'
+                . $cierre;
         }
 
-        // Sanitizar HTML antes de mostrarlo
-        $html = $this->sanitizeHtml($html);
-
-        // Evita cierre prematuro del bloque <script>
-        $js = str_replace('</script>', '<\/script>', $js);
-
-        // Construir estructura de la página
-        $htmlOutput = '<div class="page-content" data-page-id="' . $page['id'] . '" data-page-slug="' . $slug . '">';
-        
-        if (!empty($css)) {
-            $htmlOutput .= '<style>' . $this->optimizeCss($css) . '</style>';
-        }
-        
-        $htmlOutput .= '<div class="page-body">' . $html . '</div>';
-        
-        if (!empty($js)) {
-            $htmlOutput .= '<script>' . $this->optimizeJs($js) . '</script>';
-        }
-        
-        $htmlOutput .= '</div>';
-
-        return $htmlOutput;
+        return $apertura . '<div class="page-body">' . $piezas['html'] . '</div>' . $cierre;
     }
 
     /**

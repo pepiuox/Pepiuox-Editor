@@ -162,13 +162,20 @@ function showPreview(type) {
         frame.style.display = 'block';
         const doc = frame.contentDocument || frame.contentWindow.document;
         doc.open();
-        doc.write(`
-            <!DOCTYPE html>
-            <html><head><style>${currentVersion.content_css || ''}</style></head>
-            <body>${currentVersion.content_html || ''}
-            <script>${currentVersion.content_js || ''}<\/script>
-            </body></html>
-        `);
+        // Mismo orden que el sitio publicado: CSS en el <head> con su propio
+        // <style>, HTML en el <body> y JS en su propio <script> al final. Cada
+        // etiqueta se imprime solo si hay contenido.
+        const css = currentVersion.content_css || '';
+        const js = currentVersion.content_js || '';
+        const html = (currentVersion.content_html || '').replace(/<\/?body[^>]*>/gi, '');
+        doc.write(
+            '<!DOCTYPE html>'
+            + '<html><head>'
+            + (css !== '' ? '<style>' + css + '</style>' : '')
+            + '</head><body>' + html
+            + (js !== '' ? '<script>' + js + '<\/script>' : '')
+            + '</body></html>'
+        );
         doc.close();
     } else {
         frame.style.display = 'none';

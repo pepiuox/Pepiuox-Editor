@@ -43,6 +43,7 @@ con lo que quedó sin cubrir dicho en voz alta. De la más nueva a la más vieja
 
 | Documento | Qué es | Actualizado |
 |-----------|--------|-------------|
+| [`ftd/layout-publico-css-js-php.md`](ftd/layout-publico-css-js-php.md) | El documento público con las piezas en su sitio: CSS en `<head>`, HTML igual, JS al final, PHP bajo `<body>` y ni una etiqueta vacía. El PHP guardado en la página empieza a ejecutarse. Deudas 19 y 20. | 2026-11-02 |
 | [`ftd/paquete-de-produccion-y-por-que-no-se-instalaba.md`](ftd/paquete-de-produccion-y-por-que-no-se-instalaba.md) | El paquete de producción se genera con una orden y se lleva el sitio montado. Y el motivo real de que no instalara: `USE` incrustado, `DEFINER` y disparadores envueltos. De 35 tablas a 53. | 2026-11-02 |
 | [`ftd/2fa-activacion-descarga-y-copiado.md`](ftd/2fa-activacion-descarga-y-copiado.md) | Tres fallos de 2FA: transacción anidada al activar, la descarga que devolvía 302 y el copiado que decía que sí sin copiar. Reproducidos por HTTP y corregidos. | 2026-11-02 |
 | [`ftd/sitemap-por-menu-en-uso.md`](ftd/sitemap-por-menu-en-uso.md) | El sitemap pasa a generarse desde el panel y a contener solo lo que el menú en uso expone. De 9 URLs a 5, medido. | 2026-10-31 |

@@ -201,3 +201,29 @@ password and an HTTP response, not just `php -l`.
 Also corrected here, found while checking the client path: `docs/INSTALL.md` told the reader to run
 `mysql -u pepiuox -p …`, but this machine has no `mysql` on the PATH (the client lives in
 `C:\ZampGUI\mariadb\bin\`). The command failed as written. Constitution moved to v1.0.8.
+
+## 2026-11-02 — El documento público y el PHP de la página (FTD)
+
+Feature document: `02-DOCS/wiki/ftd/layout-publico-css-js-php.md`.
+
+The owner fixed five rules for the public render: CSS in the `<head>` in its own `<style>`, HTML
+untouched, JS at the end of `<body>`, PHP under `<body>`, and no empty tag when a piece is missing.
+
+| Decision | Options considered | Chosen | Why |
+|----------|--------------------|--------|-----|
+| Where the page's CSS, JS and PHP live | (a) the layout receives the three pieces separately and places them | (b) its own `<style>`/`<script>` inside the page's HTML, as before | (a) | (b) is what broke the rules: the stylesheet landed mid-`<body>` and forced a repaint, and the script blocked parsing of the rest. Only the layout knows the whole document, so only the layout can place them. |
+| What `buildPageHtml()` returns | (a) markup only | (b) markup plus a `<style>` and a `<script>` | (a) | (b) is exactly the defect being fixed. Callers that want the pieces ask `pageAssets()`; there is one meaning per method. |
+| Whether a missing piece prints an empty tag | (a) no tag at all | (b) an empty `<style></style>` so the markup is predictable | (a) | Owner's rule 5. An empty block tells the next reader nothing and hides whether the field was saved empty or never wired. |
+| The regex «minifiers» in `PageRenderer` | (a) remove them, emit the code as written | (b) fix the regexes · (c) keep them | (a) | Measured, not guessed: `optimizeJs()` deleted from `//` to end of line, so any `https://…` inside a string was mutilated, and `optimizeCss()` collapsed every run of whitespace, including inside a string. Minifying without parsing is not safe, and the gain was never measured. |
+| Executing `pages.content_php` | (a) execute it, with an owner switch and errors only in the log | (b) print it as text · (c) keep ignoring it | (a) | (b) publishes source code to the visitor; (c) was the state being reported as a bug — the editor offers the field and the site ignored it. Recorded as debt 19 because executing stored code hands RCE to whoever holds `pages.edit`. |
+| Which gate the PHP execution reuses | (a) the permission the editor already checks when saving | (b) a new `pages.edit_php` permission with a migration | (a) for now | (b) is the better answer (it is what `templates.edit_php` already does) but it is a schema change, and the owner asked for the layout, not for the permission model. Debt 19 names it as the next step. |
+| The preview documents in the editor | (a) same order and same «no empty tag» rule as the site | (b) leave them, they are not the public site | (a) | They are how the author sees the result before publishing. A preview that shows an empty `<style>` teaches the wrong thing about a page that is fine. |
+
+Measurements taken before touching anything: `buildPageHtml()` put `$pageCss` in a `<style>` inside
+the `<div class="page-content">` (after the navbar) and `$pageJs` in a `<script>` inside that same
+`<div>`, before the footer. `pages.content_php` was written by three controllers and read by nobody.
+
+Two findings recorded as debt rather than fixed here: executing stored PHP behind `pages.edit` (19),
+and two `AnalyticsController` actions with no entry in `config/permissions.php` (20) — the latter
+surfaced when `tests/seguridad/check.php` reported 1 failure out of 43, in a file this change does not
+touch. Constitution moved to v1.6.0.
