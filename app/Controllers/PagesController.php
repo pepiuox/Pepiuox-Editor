@@ -310,6 +310,12 @@ class PagesController
      */
     public function uploadAsset(Request $req): void
     {
+        // El cliente del builder ya envía `_csrf_token` en el `FormData`
+        // (views/pages/builder.php). Faltaba la comprobación del lado del servidor:
+        // sin ella, un formulario de otro sitio podía subir archivos a la sesión
+        // abierta de un administrador.
+        CSRF::guard();
+
         if (!Auth::can('pages.edit')) {
             Response::json(['success' => false, 'errors' => ['Sin permisos']], 403);
             return;

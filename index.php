@@ -54,6 +54,13 @@ if ($cfg['debug'] ?? false) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// 4.b CABECERAS DE SEGURIDAD
+//     Las mismas que `public/index.php`: este archivo también puede servir
+//     peticiones cuando el document root es la raíz del proyecto.
+// ═══════════════════════════════════════════════════════════════════
+App\Core\SecurityHeaders::send(App\Core\SecurityHeaders::isHttps());
+
+// ═══════════════════════════════════════════════════════════════════
 // 5. VERIFICAR QUE ESTÁ LA CONFIGURACIÓN DE BD
 //    config/database.php solo LEE las credenciales: viven en
 //    01-TOOLS/mysql/.env (git lo ignora) o en variables del proceso.

@@ -112,10 +112,11 @@ return [
     // pueda editar una página puede ejecutar código en el servidor: es una
     // capacidad real, no un formateador de texto.
     //
-    // Activado por defecto porque el editor ofrece el campo y guardarlo sin
-    // ejecutarlo sería engañoso. Para apagarlo sin tocar código:
-    // PUBLIC_PAGE_PHP=false en `01-TOOLS/mysql/.env` o en el entorno.
+    // **Apagado por defecto.** Ejecutar el PHP guardado en una página es ejecutar
+    // código en el servidor: quien pueda editar una página puede leer archivos y
+    // tocar la base de datos. El editor sigue ofreciendo el campo, pero sin
+    // `PUBLIC_PAGE_PHP=true` explícito no se ejecuta nada.
     'public_page_php' => env('PUBLIC_PAGE_PHP') === null
-        ? true
+        ? false
         : (bool) filter_var((string) env('PUBLIC_PAGE_PHP'), FILTER_VALIDATE_BOOLEAN),
 ];

@@ -129,14 +129,45 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
   `telemetry: false`). Medido en el navegador: **cero peticiones a terceros** al
   abrir el builder.
 
+### Seguridad
+
+- **Cabeceras de seguridad en toda la aplicación.** `App\Core\SecurityHeaders` envía
+  `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` y `Strict-Transport-Security` (solo por
+  HTTPS) desde los dos puntos de entrada. La política acota todo a nuestro origen,
+  prohíbe `eval`, bloquea `<object>`, impide reescribir `base-uri`, saca los
+  formularios del dominio y declara los cinco dominios de los proveedores de
+  medición. Lleva `'unsafe-inline'` porque las vistas usan scripts y estilos en
+  línea: la CSP **no sustituye** al saneado de `content_js`, y eso queda escrito en
+  el propio archivo y en R-04. **Verificado en Edge con la política aplicada: cero
+  violaciones y el editor arranca con sus 308 bloques.**
+- **Ejecutar el PHP de una página deja de estar activo por defecto.** Era `true`:
+  quien pudiera editar una página ejecutaba código en el servidor. Ahora exige
+  `PUBLIC_PAGE_PHP=true` explícito. En la base actual **ninguna página usa ese
+  campo**, así que no cambia nada visible.
+- **CSRF en la subida de activos del builder.** `PagesController::uploadAsset` no
+  comprobaba el token en servidor aunque su cliente ya lo enviaba en el `FormData`.
+  Un formulario de otro sitio podía subir archivos con la sesión de un
+  administrador. Los siete endpoints que siguen sin comprobación están listados en
+  **R-22** con su motivo: en ellos el cliente tampoco manda el token, así que hay
+  que cambiar los dos lados a la vez.
+- **Dos rutas que apuntaban a métodos inexistentes.** `/admin/users/banned/bulk-ban`
+  y `/bulk-unban` llamaban a `BannedUsersController::bulkBan()` y `::bulkUnban()`,
+  que nunca existieron: cualquier petición acababa en error. Retiradas (ninguna
+  vista las usaba) y el mapa de permisos limpio. `tests/seguridad/check.php`
+  comprueba ahora que **las 237 rutas apuntan a un método que existe**.
+- **Los proveedores de medición tienen permiso declarado.** `AnalyticsController::providers`
+  y `::saveProviders` eran las dos únicas acciones fuera del mapa: ahora exigen
+  `settings.manage` (no `analytics.view`, porque guardan qué scripts de terceros se
+  inyectan en la web pública), el enlace se oculta a quien no puede usarlo y el
+  mapa queda con **0 acciones sin clasificar**.
+
 ### Documentación
 
-- **`docs/ESPECIFICACIONES_TECNICAS.md`: R-03 cerrado y R-04 actualizado.** R-03
-  (diez controladores muertos y ~590 KB de duplicados) pasa a **RESUELTO** con el
-  detalle de lo borrado y la única excepción conservada (`PageController.php`,
-  registrado en el contenedor). R-04 deja de decir «85 referencias CDN sin SRI»:
-  ya no hay ninguna, así que el SRI no aplica; siguen abiertos la CSP, el HSTS y
-  el XSS de `content_js`. El resumen por severidad refleja el cambio.
+- **`docs/ESPECIFICACIONES_TECNICAS.md`:** R-03 cerrado, R-04 actualizado (CSP y
+  HSTS hechos; queda el XSS de `content_js`), y dos riesgos nuevos: **R-22** (CSRF
+  en siete acciones POST, con la lista exacta) y **R-23** (`eval` del PHP de
+  página, mitigado al quedar apagado por defecto).
 
 ### Pruebas
 

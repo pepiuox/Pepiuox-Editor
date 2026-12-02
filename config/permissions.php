@@ -132,8 +132,6 @@ return [
     BannedUsersController::class . '::searchUsers'     => 'users.view',
     BannedUsersController::class . '::history'         => 'users.view.ban_history',
     BannedUsersController::class . '::ban'             => 'users.ban',
-    BannedUsersController::class . '::bulkBan'         => 'users.ban',
-    BannedUsersController::class . '::bulkUnban'       => 'users.ban',
     BannedUsersController::class . '::unban'           => 'users.ban',
     BannedUsersController::class . '::extend'          => 'users.ban',
     // `::processExpired` tampoco se mapea: es el endpoint `/cron/*`, protegido

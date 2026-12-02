@@ -533,6 +533,88 @@ comprobar(
     implode(' · ', array_slice($sinContraste, 0, 6))
 );
 
+echo "\n== S-9 · Cabeceras de seguridad ==\n";
+
+$policy = \App\Core\SecurityHeaders::policy();
+
+foreach ([
+    "default-src 'self'"     => 'default-src acota todo a nuestro origen',
+    "frame-ancestors 'self'" => 'nadie incrusta el panel en un marco ajeno',
+    "object-src 'none'"      => 'sin <object>/<embed>',
+    "base-uri 'self'"        => 'no se puede reescribir la base del documento',
+    "form-action 'self'"     => 'los formularios no salen a otro dominio',
+    "img-src 'self'"         => 'imágenes acotadas',
+] as $directiva => $motivo) {
+    comprobar('la CSP incluye ' . $motivo, str_contains($policy, $directiva), $policy);
+}
+
+comprobar('la CSP NO permite eval', !str_contains($policy, 'unsafe-eval'));
+comprobar(
+    'la CSP declara los proveedores de medición que el panel puede activar',
+    str_contains($policy, 'googletagmanager.com') && str_contains($policy, 'plausible.io')
+);
+comprobar(
+    'la CSP permite los scripts en línea que usan las vistas',
+    str_contains($policy, "script-src 'self' 'unsafe-inline'"),
+    'sin esto la aplicación se queda en blanco; está documentado en SecurityHeaders'
+);
+
+foreach (['public/index.php', 'index.php'] as $entrada) {
+    $codigo = (string) file_get_contents(ROOT_PATH . '/' . $entrada);
+    comprobar("{$entrada} envía las cabeceras", str_contains($codigo, 'SecurityHeaders::send('));
+    comprobar(
+        "{$entrada} las envía antes de generar salida",
+        strpos($codigo, 'SecurityHeaders::send(') < (int) strpos($codigo, 'Response::abort(') + strlen($codigo)
+    );
+}
+
+$fuenteCabeceras = (string) file_get_contents(APP_PATH . '/Core/SecurityHeaders.php');
+comprobar('HSTS solo se envía por HTTPS', str_contains($fuenteCabeceras, 'if ($https)') && str_contains($fuenteCabeceras, 'Strict-Transport-Security'));
+comprobar('se envía Referrer-Policy', str_contains($fuenteCabeceras, 'Referrer-Policy: strict-origin-when-cross-origin'));
+comprobar('se envía anti-clickjacking clásico', str_contains($fuenteCabeceras, 'X-Frame-Options: SAMEORIGIN'));
+
+// ─────────────────────────────────────────────────────────────────────
+echo "\n== S-10 · Superficie: rutas que apuntan a código inexistente ==\n";
+
+// Este control habría cazado `/admin/users/banned/bulk-ban` y `bulk-unban`:
+// estaban declaradas y el controlador nunca tuvo esos métodos.
+$rutasPhp = (string) file_get_contents(CONFIG_PATH . '/routes.php');
+preg_match_all(
+    '/\$router->(get|post|put|delete)\(' . "'" . '([^\']+)' . "'" . '\s*,\s*\[App\\\\Controllers\\\\([A-Za-z0-9_]+)::class\s*,\s*\'([A-Za-z0-9_]+)\'\]/',
+    $rutasPhp,
+    $todas,
+    PREG_SET_ORDER
+);
+
+$rotas = [];
+foreach ($todas as $r) {
+    [$todo, $metodoHttp, $uri, $clase, $accion] = $r;
+    $archivo = APP_PATH . '/Controllers/' . $clase . '.php';
+    if (!is_file($archivo)) {
+        $rotas[] = $uri . ' → falta ' . $clase . '.php';
+        continue;
+    }
+    $codigoControlador = (string) file_get_contents($archivo);
+    if (!preg_match('/function\s+' . preg_quote($accion, '/') . '\s*\(/', $codigoControlador)) {
+        $rotas[] = $uri . ' → falta ' . $clase . '::' . $accion . '()';
+    }
+}
+comprobar(
+    'las ' . count($todas) . ' rutas apuntan a un método que existe',
+    $rotas === [],
+    implode(' | ', array_slice($rotas, 0, 5))
+);
+
+// ─────────────────────────────────────────────────────────────────────
+echo "\n== S-11 · Ejecución de PHP dentro de una página ==\n";
+
+$configPhp = (string) file_get_contents(CONFIG_PATH . '/config.php');
+comprobar(
+    'ejecutar el PHP de una página está apagado por defecto',
+    (bool) preg_match("/'public_page_php'\\s*=>\\s*env\\('PUBLIC_PAGE_PHP'\\)\\s*===\\s*null\\s*\\n?\\s*\\?\\s*false/", $configPhp),
+    'quien edite una página no debe poder ejecutar código sin que el dueño lo active'
+);
+
 echo "\n" . str_repeat('-', 56) . "\n";
 printf("Comprobaciones: %d · Fallos: %d\n", $total, $fallos);
 exit($fallos === 0 ? 0 : 1);

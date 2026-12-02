@@ -198,8 +198,13 @@ $router->get('/admin/users/banned', [App\Controllers\BannedUsersController::clas
 $router->get('/admin/users/banned/history', [App\Controllers\BannedUsersController::class, 'globalHistory'], $auth);
 $router->get('/admin/users/banned/search', [App\Controllers\BannedUsersController::class, 'searchUsers'], $auth);
 $router->post('/admin/users/banned/ban', [App\Controllers\BannedUsersController::class, 'ban'], $auth);
-$router->post('/admin/users/banned/bulk-ban', [App\Controllers\BannedUsersController::class, 'bulkBan'], $auth);
-$router->post('/admin/users/banned/bulk-unban', [App\Controllers\BannedUsersController::class, 'bulkUnban'], $auth);
+
+// Aquí vivían `/admin/users/banned/bulk-ban` y `/bulk-unban`. Se retiraron: el
+// controlador nunca tuvo `bulkBan()` ni `bulkUnban()`, así que cualquier petición
+// a esas dos rutas acababa en error, y ninguna vista tenía un formulario que las
+// usara. `tests/seguridad/check.php` comprueba ahora que toda ruta apunta a un
+// método que existe.
+
 $router->post('/admin/users/banned/{id}/unban', [App\Controllers\BannedUsersController::class, 'unban'], $auth);
 $router->post('/admin/users/banned/{id}/extend', [App\Controllers\BannedUsersController::class, 'extend'], $auth);
 $router->get('/admin/users/banned/{id}/history', [App\Controllers\BannedUsersController::class, 'history'], $auth);

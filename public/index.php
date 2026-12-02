@@ -68,6 +68,14 @@ if ($cfg['debug'] ?? false) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// 2.b CABECERAS DE SEGURIDAD
+//     CSP, anti-clickjacking, Referrer-Policy y HSTS. Se envían antes que
+//     cualquier salida: una vez impreso el primer byte ya no se pueden añadir.
+//     Ver App\Core\SecurityHeaders.
+// ═══════════════════════════════════════════════════════════════════
+App\Core\SecurityHeaders::send(App\Core\SecurityHeaders::isHttps());
+
+// ═══════════════════════════════════════════════════════════════════
 // 3. VERIFICAR QUE ESTÁ LA CONFIGURACIÓN DE BD
 //    config/database.php solo LEE las credenciales: viven en
 //    01-TOOLS/mysql/.env (git lo ignora) o en variables del proceso.
