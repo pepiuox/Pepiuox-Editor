@@ -304,7 +304,7 @@ MODAL: Banear usuario (simplificado)
 </div>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // ═══ Abrir modal de banear ═══
 function openBanModal() {
     document.getElementById('banUserModal').classList.add('active');

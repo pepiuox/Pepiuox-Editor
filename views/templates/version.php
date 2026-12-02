@@ -140,7 +140,7 @@ $versions  = $versions ?? [];
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 const versionsData = <?= json_encode(array_column($versions, null, 'id')) ?>;
 let currentVersion = null;
 

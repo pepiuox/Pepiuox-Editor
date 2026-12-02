@@ -53,7 +53,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.getElementById('btnGenerate').addEventListener('click', async () => {
   const btn = document.getElementById('btnGenerate');
   btn.disabled = true;

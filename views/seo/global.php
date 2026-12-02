@@ -63,7 +63,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.addEventListener('DOMContentLoaded', () => {
   const t = document.querySelector('[name=default_meta_title]');
   const d = document.querySelector('[name=default_meta_description]');

@@ -7,6 +7,10 @@ $current = \App\Core\Auth::user() ?? [];
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Token CSRF en una etiqueta meta: las peticiones `fetch` que mandan JSON no
+     tienen cuerpo de formulario, así que lo leen de aquí y lo envían en la
+     cabecera `X-CSRF-Token`. `app.js` y la barra superior lo usan. -->
+<meta name="csrf-token" content="<?= e(\App\Core\CSRF::token()) ?>">
 <title>Admin · PePiuoX Editor</title>
 <!-- Fuentes, Bootstrap y sus iconos se sirven desde el propio proyecto: el panel
      no depende de ningún CDN. Versiones y procedencia en

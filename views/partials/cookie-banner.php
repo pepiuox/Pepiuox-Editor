@@ -84,7 +84,7 @@ $politica = trim((string) SettingService::get('cookies', 'policy_url', ''));
   </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
   'use strict';
 

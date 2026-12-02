@@ -964,7 +964,7 @@ body.builder-body {
 <!-- Activos del editor: mismos que el builder (CodeMirror + GrapesJS + plugins) -->
 <?php require VIEWS_PATH . '/partials/editor-assets-body.php'; ?>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // ═══════════════════════════════════════════════════════════════
 // CONFIGURACIÓN
 // ═══════════════════════════════════════════════════════════════

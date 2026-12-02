@@ -621,7 +621,7 @@ if (isset($current['id'])) {
 }
 </style>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.addEventListener('DOMContentLoaded', function() {
   'use strict';
 

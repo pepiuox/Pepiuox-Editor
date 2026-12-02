@@ -243,7 +243,7 @@ $pageTitle = 'Editar Usuario: ' . $username;
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 function togglePassword(inputId) {
     const input = document.getElementById(inputId);
     const icon = document.getElementById(inputId + 'Icon');

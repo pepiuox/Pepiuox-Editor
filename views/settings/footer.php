@@ -182,7 +182,7 @@ $filaEnlace = static function (int $c, int $l, array $dato): string {
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (() => {
     'use strict';
 

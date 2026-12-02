@@ -270,6 +270,10 @@ class PagesController
 
     public function clearAutosave(Request $req, array $params): void
     {
+        // Acción con estado: exige el token. El formulario de perfil ya lo imprime
+        // con CSRF::field(); faltaba comprobarlo aquí.
+        CSRF::guard();
+
         $id = (int)$params['id'];
         Database::execute(
             "DELETE FROM page_autosave WHERE page_id = ? AND user_id = ?",

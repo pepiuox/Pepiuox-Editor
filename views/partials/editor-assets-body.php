@@ -54,7 +54,7 @@
      Si algo falla al leer la configuración, se degrada a «sin hoja de tema» y el
      editor sigue funcionando: perder el tema es molesto, quedarse sin builder no
      es aceptable. -->
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 window.EDITOR_CANVAS = <?php
 try {
     echo json_encode(

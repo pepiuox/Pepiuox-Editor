@@ -272,7 +272,7 @@ $cat = $cat ?? null;
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.addEventListener('DOMContentLoaded', function() {
     const viewGrid = document.getElementById('viewGrid');
     const viewTable = document.getElementById('viewTable');

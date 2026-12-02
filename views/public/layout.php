@@ -360,7 +360,7 @@ if (\App\Services\FooterContentService::usesBuilder()) {
     <script src="<?= e(asset_versioned('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script>
 
     <!-- Script del menú -->
-    <script>
+    <script nonce="<?= e(csp_nonce()) ?>">
         document.addEventListener('DOMContentLoaded', () => {
             'use strict';
 
@@ -475,7 +475,7 @@ if (\App\Services\FooterContentService::usesBuilder()) {
     // se imprime la etiqueta.
     ?>
     <?php if ($pageJs !== ''): ?>
-    <script id="page-js"><?= $pageJs ?></script>
+    <script nonce="<?= e(csp_nonce()) ?>" id="page-js"><?= $pageJs ?></script>
     <?php endif; ?>
 </body>
 </html>

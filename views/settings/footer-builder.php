@@ -101,7 +101,7 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
     // CSS y proyecto iniciales del diseño, si los hay.
     window.__FOOTER_CSS__  = <?= json_encode($cssInicial, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
     window.__FOOTER_JS__   = <?= json_encode($jsInicial, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
@@ -110,7 +110,7 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
 
 <?php require VIEWS_PATH . '/partials/editor-assets-body.php'; ?>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (() => {
     'use strict';
 

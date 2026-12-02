@@ -298,7 +298,7 @@ $flatten($items ?? [], 0);
     .menu-reorder-status { font-size: .8rem; color: var(--text-muted, #8b949e); margin-left: .5rem; }
 </style>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     'use strict';
 

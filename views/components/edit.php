@@ -52,7 +52,7 @@ $c = $component ?? ['id'=>null,'name'=>'','category'=>'general','html'=>'','css'
 <script src="<?= e(asset_versioned('vendor/codemirror/lib/codemirror.min.js')) ?>"></script>
 <script src="<?= e(asset_versioned('vendor/codemirror/mode/htmlmixed/htmlmixed.min.js')) ?>"></script>
 <script src="<?= e(asset_versioned('vendor/codemirror/mode/css/css.min.js')) ?>"></script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.addEventListener('DOMContentLoaded', () => {
   const cmHtml = CodeMirror.fromTextArea(document.getElementById('cm-html'), { mode:'htmlmixed', theme:'dracula', lineNumbers:true });
   const cmCss = CodeMirror.fromTextArea(document.getElementById('cm-css'), { mode:'css', theme:'dracula', lineNumbers:true });

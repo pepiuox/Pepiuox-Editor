@@ -39,7 +39,8 @@ class Response
     {
         if (headers_sent()) {
             echo '<meta http-equiv="refresh" content="0;url=' . htmlspecialchars($url) . '">';
-            echo '<script>window.location.href=' . json_encode($url) . ';</script>';
+            echo '<script nonce="' . htmlspecialchars(SecurityHeaders::nonce(), ENT_QUOTES, 'UTF-8')
+                . '">window.location.href=' . json_encode($url) . ';</script>';
             return;
         }
         http_response_code($code);

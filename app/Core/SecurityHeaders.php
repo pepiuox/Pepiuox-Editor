@@ -53,6 +53,32 @@ final class SecurityHeaders
     ];
 
     /**
+     * Nonce de esta petición para los `<script>` en línea.
+     *
+     * Se genera una vez por petición (16 bytes aleatorios en base64) y se reutiliza
+     * en la cabecera y en cada etiqueta. Es lo que permite quitar
+     * `'unsafe-inline'` de `script-src`: solo ejecuta el código en línea que lleva
+     * el valor correcto, que cambia en cada respuesta.
+     *
+     * @var string|null
+     */
+    private static ?string $nonce = null;
+
+    /**
+     * Devuelve el nonce de la petición actual, generándolo la primera vez.
+     *
+     * @return string
+     */
+    public static function nonce(): string
+    {
+        if (self::$nonce === null) {
+            self::$nonce = base64_encode(random_bytes(16));
+        }
+
+        return self::$nonce;
+    }
+
+    /**
      * Política de contenido (CSP).
      *
      * Es pura a propósito: devuelve el texto y no envía nada, para poder probarla
@@ -66,9 +92,13 @@ final class SecurityHeaders
 
         return implode('; ', [
             "default-src 'self'",
-            // `unsafe-inline`: las vistas llevan scripts y estilos en línea.
-            // No se añade `unsafe-eval`.
-            "script-src 'self' 'unsafe-inline' " . $proveedores,
+            // Los `<script>` en línea llevan el nonce de la petición; los externos
+            // son nuestros (`'self'`) o de los proveedores declarados. Sin
+            // `'unsafe-inline'` y sin `'unsafe-eval'`.
+            "script-src 'self' 'nonce-" . self::nonce() . "' " . $proveedores,
+            // Los manejadores en línea (`onclick`, `onsubmit`…) no admiten nonce:
+            // se permiten aquí y solo aquí, mientras no se migren a `addEventListener`.
+            "script-src-attr 'unsafe-inline'",
             "style-src 'self' 'unsafe-inline'",
             // Imágenes de los bloques de ejemplo (marcadores), del editor y del
             // usuario: se admiten https y `blob:` (vista previa del builder).

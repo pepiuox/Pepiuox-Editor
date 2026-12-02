@@ -46,7 +46,7 @@
     </form>
   </div>
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.querySelectorAll('.check-all').forEach(cb => {
   cb.addEventListener('change', e => {
     const card = e.target.closest('.card');

@@ -171,6 +171,9 @@ final class AnalyticsProvidersService
     public static function headTags(): string
     {
         $v = self::vigentes();
+        // Los snippets en línea necesitan el nonce de la CSP de esta petición: sin
+        // él, el navegador los bloquea (script-src no admite 'unsafe-inline').
+        $nonce      = htmlspecialchars(\App\Core\SecurityHeaders::nonce(), ENT_QUOTES, 'UTF-8');
         $siempre    = '';  // metadatos y proveedores que no usan cookies
         $conCookies = '';  // requieren consentimiento del visitante
 
@@ -189,7 +192,7 @@ final class AnalyticsProvidersService
             $id = htmlspecialchars($v['ga_tracking'], ENT_QUOTES, 'UTF-8');
             $conCookies .= <<<HTML
     <script async src="https://www.googletagmanager.com/gtag/js?id={$id}"></script>
-    <script>
+    <script nonce="{$nonce}">
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
@@ -203,7 +206,7 @@ HTML;
         if (isset($v['analytics_gtm'])) {
             $id = htmlspecialchars($v['analytics_gtm'], ENT_QUOTES, 'UTF-8');
             $conCookies .= <<<HTML
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    <script nonce="{$nonce}">(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
     j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
@@ -216,7 +219,7 @@ HTML;
         if (isset($v['analytics_yandex'])) {
             $id = htmlspecialchars($v['analytics_yandex'], ENT_QUOTES, 'UTF-8');
             $conCookies .= <<<HTML
-    <script>
+    <script nonce="{$nonce}">
       (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
       m[i].l=1*new Date();
       for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
@@ -232,7 +235,7 @@ HTML;
         if (isset($v['analytics_clarity'])) {
             $id = htmlspecialchars($v['analytics_clarity'], ENT_QUOTES, 'UTF-8');
             $conCookies .= <<<HTML
-    <script>
+    <script nonce="{$nonce}">
       (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
         t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;

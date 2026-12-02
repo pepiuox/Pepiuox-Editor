@@ -1674,7 +1674,7 @@ FORMULARIO OCULTO PARA GUARDAR
 <!-- ═══════════════════════════════════════════════════════════════
 SCRIPT PRINCIPAL DEL BUILDER
 ═══════════════════════════════════════════════════════════════ -->
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // ═══════════════════════════════════════════════════════════════
 // CONFIGURACIÓN GLOBAL
 // ═══════════════════════════════════════════════════════════════
@@ -2726,7 +2726,7 @@ window.addEventListener('load', function() {
 
 <!-- ═══ SISTEMA DE COMENTARIOS ═══ -->
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // Inicializar CommentsManager después de GrapesJS
 document.addEventListener('DOMContentLoaded', function() {
     var initComments = setInterval(function() {

@@ -349,7 +349,7 @@ $pages = $pages ?? [];
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // Contadores de caracteres SEO
 document.addEventListener('DOMContentLoaded', function() {
     const seoTitle = document.querySelector('[name=seo_title]');

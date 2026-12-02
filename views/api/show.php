@@ -93,7 +93,7 @@ $newRefresh = \App\Core\Session::get('new_api_refresh');
     </div>
   </div>
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 function copyText(id) {
   const t = document.getElementById(id).textContent;
   navigator.clipboard.writeText(t).then(() => toast('Copied'));

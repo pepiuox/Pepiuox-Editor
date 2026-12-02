@@ -131,6 +131,26 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Seguridad
 
+- **La CSP pasa a nonces: `script-src` ya no admite `'unsafe-inline'`.** Cada
+  petición genera un nonce de 16 bytes y lo lleva la cabecera; los **31 bloques
+  `<script>` en línea de las vistas** y los que emiten `AnalyticsProvidersService`
+  y la redirección de respaldo de `Response` lo llevan en su etiqueta. Un
+  `<script>` inyectado sin nonce no se ejecuta: eso es lo que protege frente a la
+  inyección por `content_html`. Los 97 manejadores `onclick/onsubmit` siguen
+  funcionando porque van por `script-src-attr 'unsafe-inline'`, una directiva
+  aparte. **Verificado en Edge con la política real: 0 violaciones y ningún
+  `<script>` en línea sin nonce en el builder, el constructor del pie y el login**
+  (el editor arranca con sus 308 bloques). Queda abierto `content_js`, que ejecuta
+  por diseño, y migrar los manejadores a `addEventListener` para poder retirar
+  `script-src-attr`.
+- **Las seis acciones POST que faltaban ya comprueban CSRF.** `CSRF::verify()`
+  acepta el token en el cuerpo **o** en la cabecera `X-CSRF-Token`; el layout del
+  panel publica el token en `<meta name="csrf-token">`, y `app.js` y la barra
+  superior lo envían en sus `fetch` con JSON. Guardias añadidas en
+  `AuthController::closeOtherSessions`, `NotificationsController` (cuatro métodos)
+  y `PagesController::clearAutosave`. **Cobertura: 119 de 119 rutas POST.** De paso,
+  el enlace «marcar todas como leídas» de la barra superior era un `<a href>` a una
+  ruta POST (daba 405): ahora es un formulario con su token.
 - **Las seis rutas de subida de archivos comprueban CSRF en servidor.** Faltaba en
   `TemplatesController::uploadAsset` y en `SettingsController::footerUpload`: sus
   clientes ya enviaban el token, pero el servidor no lo miraba, así que un

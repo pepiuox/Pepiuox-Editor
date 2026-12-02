@@ -153,7 +153,7 @@ async function markRead(id) {
   try {
     await fetch(`${window.BASE_URL || ''}/admin/notifications/${id}/read`, { 
       method:'POST', 
-      headers:{'X-Requested-With':'XMLHttpRequest','Content-Type':'application/json'} 
+      headers:{'X-Requested-With':'XMLHttpRequest','Content-Type':'application/json','X-CSRF-Token':csrfToken()} 
     });
     const badge = document.getElementById('notifBadge');
     if (badge) {
@@ -203,13 +203,28 @@ function toast(msg, type='success') {
 }
 
 
+/**
+ * Token CSRF de la página.
+ *
+ * Se lee de la etiqueta <meta name="csrf-token"> que imprime el layout del panel
+ * (con el campo oculto como respaldo): las peticiones etch que mandan JSON no
+ * tienen cuerpo de formulario donde llevarlo, así que viaja en la cabecera
+ * X-CSRF-Token.
+ */
+function csrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta && meta.content) return meta.content;
+  return document.querySelector('input[name="_csrf_token"]')?.value || '';
+}
+
 // Fetch helper con CSRF
 async function api(url, options = {}) {
-  const token = document.querySelector('input[name="_csrf_token"]')?.value || '';
+  const token = csrfToken();
   const headers = Object.assign({
     'X-Requested-With': 'XMLHttpRequest',
     'Accept': 'application/json',
   }, options.headers || {});
+  if (token) headers['X-CSRF-Token'] = token;
   return fetch(url, Object.assign({ credentials:'same-origin', headers }, options));
 }
 
@@ -327,7 +342,8 @@ async function markNotificationRead(id, event) {
       method: 'POST',
       headers: {
         'X-Requested-With': 'XMLHttpRequest',
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken()
       }
     });
     

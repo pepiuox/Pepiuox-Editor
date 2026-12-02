@@ -469,7 +469,7 @@ SESIONES ACTIVAS Y ACTIVIDAD SOSPECHOSA
 CHART.JS
 ═══════════════════════════════════════════════════════════════════ -->
 <script src="<?= e(asset_versioned('vendor/chartjs/chart.umd.min.js')) ?>"></script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 Chart.defaults.color = '#8b949e';
 Chart.defaults.borderColor = '#30363d';
 Chart.defaults.font.family = "'Inter', sans-serif";

@@ -373,6 +373,10 @@ class AuthController
     /** Cierra todas las sesiones excepto la actual */
     public function closeOtherSessions(Request $req): void
     {
+        // Acción con estado: exige el token. El formulario de perfil ya lo imprime
+        // con CSRF::field(); faltaba comprobarlo aquí.
+        CSRF::guard();
+
         $uid = Auth::id();
         if (!$uid) Response::redirect(url('login'));
 

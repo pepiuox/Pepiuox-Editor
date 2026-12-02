@@ -90,7 +90,7 @@ $remainingWarning = \App\Core\Session::get('2fa_recovery_warning');
   </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 function switch2FAMode(mode) {
   // Actualizar pestañas
   document.querySelectorAll('.nav-tabs .nav-link').forEach(btn => {

@@ -45,7 +45,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 function quickBan(userId, username) {
   if (!confirm(`¿Banear a ${username}? Serás redirigido al formulario de baneo.`)) return;
   // Abrir modal de banear con usuario preseleccionado

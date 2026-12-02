@@ -96,6 +96,20 @@ function asset(string $path): string {
 }
 
 /**
+ * Nonce de la CSP para los `<script>` en línea de esta petición.
+ *
+ * Atajo para las vistas: `<?= e(csp_nonce()) ?>` en cada etiqueta `<script>` sin
+ * `src`. Sin él, la política de seguridad bloquea ese bloque de código.
+ *
+ * @return string Valor del atributo `nonce`
+ * @since  1.1.2
+ */
+function csp_nonce(): string
+{
+    return \App\Core\SecurityHeaders::nonce();
+}
+
+/**
  * Igual que `asset()`, pero con la huella del archivo en la URL.
  *
  * Un asset sin versión se queda cacheado en el navegador del usuario hasta que

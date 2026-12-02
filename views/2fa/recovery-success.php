@@ -64,7 +64,7 @@ $pageTitle = '2FA Activado - Códigos de Recuperación';
 <textarea id="allCodes" readonly tabindex="-1" aria-hidden="true"
           style="position:fixed;top:0;left:-9999px;width:1px;height:1px;opacity:0"><?= e(implode("\n", $formattedCodes)) ?></textarea>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
   'use strict';
 

@@ -154,7 +154,7 @@ $roles = $roles ?? [];
   </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 // ═══ Toggle password visibility ═══
 function togglePassword(inputId) {
   const input = document.getElementById(inputId);

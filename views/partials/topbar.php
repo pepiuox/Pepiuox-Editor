@@ -72,9 +72,14 @@ $currentLangData = current(array_filter($langs, fn($l) => $l['code'] === $curren
       <div class="dropdown-menu-custom dropdown-notif" id="notifMenu">
         <div class="dropdown-header-custom">
           <strong><?= t('notifications') ?></strong>
-          <a href="<?= url('admin/notifications/mark-all') ?>" class="text-small text-primary">
-            <?= t('mark_all_read') ?>
-          </a>
+          <!-- Era un <a href> a una ruta POST: el clic daba 405. Ahora es un
+               formulario con su token, como el resto de acciones con estado. -->
+          <form method="post" action="<?= url('admin/notifications/mark-all') ?>" class="d-inline">
+            <?= \App\Core\CSRF::field() ?>
+            <button type="submit" class="btn btn-link btn-sm p-0 text-small text-primary">
+              <?= t('mark_all_read') ?>
+            </button>
+          </form>
         </div>
         <div id="notifList" class="dropdown-body-custom">
           <div class="text-center text-muted p-3">
@@ -423,7 +428,7 @@ $currentLangData = current(array_filter($langs, fn($l) => $l['code'] === $curren
 }
 </style>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 /**
  * Toggle dropdown
  */
@@ -492,11 +497,14 @@ async function loadNotifications() {
  */
 async function markRead(id) {
   try {
+    // El token viaja en la cabecera: esta petición manda JSON, sin formulario.
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     await fetch(`<?= url("admin/notifications") ?>/${id}/read`, {
       method: 'POST',
       headers: {
         'X-Requested-With': 'XMLHttpRequest',
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrf
       }
     });
     

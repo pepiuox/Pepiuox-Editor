@@ -353,7 +353,7 @@ $fila = static function (string $clave, int $i, array $dato, bool $conIcono = tr
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (() => {
     'use strict';
 

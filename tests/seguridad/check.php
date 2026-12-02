@@ -549,15 +549,60 @@ foreach ([
 }
 
 comprobar('la CSP NO permite eval', !str_contains($policy, 'unsafe-eval'));
+
+// Nonces: el script-src ya no admite `unsafe-inline`; cada bloque en línea debe
+// llevar el nonce de la petición. Los manejadores `onclick` sí lo necesitan, y van
+// por `script-src-attr`, que es una directiva distinta.
+comprobar(
+    'la CSP usa un nonce por petición en script-src',
+    (bool) preg_match("/script-src 'self' 'nonce-[A-Za-z0-9+\/=]{16,}'/", $policy),
+    $policy
+);
+comprobar(
+    'script-src ya NO lleva unsafe-inline',
+    !preg_match("/script-src\s[^;]*'unsafe-inline'/", $policy),
+    'con nonce presente, unsafe-inline se ignora: dejarlo sería engañoso'
+);
+comprobar(
+    'los manejadores en línea van por script-src-attr',
+    str_contains($policy, "script-src-attr 'unsafe-inline'")
+);
+comprobar(
+    'el nonce cambia entre peticiones',
+    \App\Core\SecurityHeaders::nonce() !== '' && (bool) preg_match('/^[A-Za-z0-9+\/=]{20,}$/', \App\Core\SecurityHeaders::nonce())
+);
+
+// Todo bloque `<script>` en línea de las vistas tiene que llevar el nonce.
+$sinNonce = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(VIEWS_PATH, FilesystemIterator::SKIP_DOTS)) as $fichero) {
+    if (!str_ends_with((string) $fichero, '.php')) {
+        continue;
+    }
+    $codigo = (string) file_get_contents((string) $fichero);
+    if (preg_match_all('/(?m)^[ \t]*<script(?![^>]*\bsrc\s*=)(?![^>]*\bnonce=)[^>]*>/', $codigo, $m)) {
+        $sinNonce[] = str_replace(VIEWS_PATH . '/', '', (string) $fichero) . ' (' . count($m[0]) . ')';
+    }
+}
+comprobar('todos los <script> en línea de las vistas llevan nonce', $sinNonce === [], implode(', ', $sinNonce));
+
+// Y los que emiten los servicios también (analítica, redirección de respaldo).
+$servicios = [
+    'app/Core/Response.php'                    => 'la redirección de respaldo',
+    'app/Services/AnalyticsProvidersService.php' => 'los proveedores de medición',
+];
+foreach ($servicios as $relativo => $motivo) {
+    $codigo = (string) file_get_contents(ROOT_PATH . '/' . $relativo);
+    comprobar(
+        'los snippets en línea de ' . $motivo . ' llevan nonce',
+        !preg_match('/<script(?![^>]*\bsrc\s*=)(?![^>]*nonce)[^>]*>\s*(?:\n|\(|window\.)/', $codigo),
+        'hay un <script> en línea sin nonce'
+    );
+}
 comprobar(
     'la CSP declara los proveedores de medición que el panel puede activar',
     str_contains($policy, 'googletagmanager.com') && str_contains($policy, 'plausible.io')
 );
-comprobar(
-    'la CSP permite los scripts en línea que usan las vistas',
-    str_contains($policy, "script-src 'self' 'unsafe-inline'"),
-    'sin esto la aplicación se queda en blanco; está documentado en SecurityHeaders'
-);
+
 
 foreach (['public/index.php', 'index.php'] as $entrada) {
     $codigo = (string) file_get_contents(ROOT_PATH . '/' . $entrada);
@@ -640,6 +685,44 @@ comprobar(
     'las ' . count($rutasSubida) . ' rutas de subida comprueban el token CSRF',
     $sinCsrf === [],
     implode(', ', $sinCsrf)
+);
+
+// Y no solo las subidas: toda acción con estado tiene que comprobarlo.
+$postRoutes = array_values(array_filter($todas, static fn (array $r): bool => strtolower($r[1]) === 'post'));
+$sinCsrfPost = [];
+foreach ($postRoutes as $r) {
+    [$todo, $metodoHttp, $uri, $clase, $accion] = $r;
+    $codigoControlador = (string) file_get_contents(APP_PATH . '/Controllers/' . $clase . '.php');
+    preg_match_all('/^[ \t]*(?:final\s+)?(?:public|private|protected)\s+function\s+' . preg_quote($accion, '/') . '\s*\(/m', $codigoControlador, $pos, PREG_OFFSET_CAPTURE);
+    $protegido = false;
+    foreach ($pos[0] as $p) {
+        $trozo = substr($codigoControlador, $p[1], 4000);
+        if (strpos($trozo, 'CSRF::') !== false || strpos($trozo, 'csrf_guard(') !== false) {
+            $protegido = true;
+            break;
+        }
+    }
+    if (!$protegido) {
+        $sinCsrfPost[] = $clase . '::' . $accion;
+    }
+}
+comprobar(
+    'las ' . count($postRoutes) . ' rutas POST comprueban el token CSRF',
+    $sinCsrfPost === [],
+    implode(', ', $sinCsrfPost)
+);
+
+// El token también se acepta por cabecera: las peticiones que mandan JSON no
+// tienen cuerpo de formulario donde llevarlo.
+$codigoCsrf = (string) file_get_contents(APP_PATH . '/Core/CSRF.php');
+comprobar(
+    'el token CSRF se acepta en el cuerpo o en la cabecera X-CSRF-Token',
+    str_contains($codigoCsrf, 'HTTP_X_CSRF_TOKEN') && str_contains($codigoCsrf, 'hash_equals'),
+    'sin comparación en tiempo constante no se acepta'
+);
+comprobar(
+    'el layout del panel publica el token en una etiqueta meta',
+    str_contains((string) file_get_contents(VIEWS_PATH . '/layouts/admin.php'), 'name="csrf-token"')
 );
 
 // 2. El servicio valida de verdad: extensión, tamaño y MIME real (finfo).

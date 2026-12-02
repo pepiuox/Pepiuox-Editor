@@ -22,7 +22,11 @@ class CSRF
     {
         $cfg = require __DIR__ . '/../../config/config.php';
         $name = $cfg['csrf']['token_name'];
-        $token = $token ?? ($_POST[$name] ?? null);
+        // El token puede venir en el cuerpo (formularios) o en la cabecera
+        // `X-CSRF-Token` (peticiones `fetch` que mandan JSON, que no tienen cuerpo
+        // de formulario). Sin esto, un cliente JSON no tenía forma de demostrar
+        // que la petición salía de la propia página.
+        $token = $token ?? ($_POST[$name] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
         if (!$token || empty($_SESSION['_csrf'])) return false;
         return hash_equals($_SESSION['_csrf'], $token);
     }

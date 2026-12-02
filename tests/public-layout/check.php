@@ -189,7 +189,7 @@ $posPhp    = strpos($doc, 'PHP-SNIPPET');
 $posNav    = strpos($doc, '<nav ');
 $posMain   = strpos($doc, '<main>');
 $posFooter = strpos($doc, '</footer>');
-$posScript = strpos($doc, '<script id="page-js">');
+$posScript = strpos($doc, 'id="page-js"');
 $posEnd    = strpos($doc, '</body>');
 $posSistema = strpos($doc, 'css/public-site.css');
 
