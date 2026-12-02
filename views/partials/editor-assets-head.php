@@ -17,26 +17,32 @@
 
 $editorIncludeBootstrap = $editorIncludeBootstrap ?? true;
 ?>
-<!-- Fuentes -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Fuentes del sistema visual, servidas desde el propio proyecto.
+     Inter (interfaz) y JetBrains Mono (código). Solo los subconjuntos latin y
+     latin-ext. Ver public/assets/vendor/README.md. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/fonts/inter.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/fonts/jetbrains-mono.css')) ?>">
 
 <?php if ($editorIncludeBootstrap): ?>
-<!-- Bootstrap 5 (solo interfaz de la página; el lienzo carga el suyo) -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<!-- Bootstrap 5 (solo interfaz de la página; el lienzo carga el suyo).
+     Servido desde el propio proyecto, igual que en views/layouts/admin.php. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/bootstrap/bootstrap.min.css')) ?>">
 <?php endif; ?>
 
-<!-- Iconos: los bloques usan bootstrap-icons (`bi bi-*`) y Font Awesome (`fas fa-*`) -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+<!-- Iconos: los bloques usan bootstrap-icons (`bi bi-*`), en local.
+     Font Awesome estaba cargado pero NO se usa: no queda ni una clase `fa-*` en
+     las vistas, los bloques ni los estilos. Se retiró con su hoja. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/bootstrap-icons/bootstrap-icons.min.css')) ?>">
 
-<!-- GrapesJS -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/grapesjs@0.21.10/dist/css/grapes.min.css">
+<!-- GrapesJS (servido desde el propio proyecto: sin CDN ni dependencia de internet).
+     Ver public/assets/vendor/grapesjs/README.md para versiones y procedencia. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/grapesjs/grapes.min.css')) ?>">
 
-<!-- Biblioteca visual de bloques (tarjetas, buscador, categorías) -->
-<link rel="stylesheet" href="<?= e(asset('css/blocks-library.css')) ?>">
+<!-- Biblioteca visual de bloques (tarjetas, buscador, categorías).
+     Con `?v=` para que un cambio de estilos llegue sin recargar la caché. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('css/blocks-library.css')) ?>">
 
-<!-- CodeMirror -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/dracula.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/fold/foldgutter.min.css">
+<!-- CodeMirror 5 (local): núcleo, tema y pliegue de código -->
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/lib/codemirror.min.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/theme/dracula.min.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/addon/fold/foldgutter.min.css')) ?>">

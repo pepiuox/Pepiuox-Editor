@@ -6,6 +6,153 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ---
 
+## [Sin publicar]
+
+### Añadido
+
+- **Chart.js 4.6.2 y las fuentes también desde el propio proyecto, y cero
+  peticiones a terceros.** Con Chart.js local (panel de analítica y dashboard de
+  seguridad) y las fuentes locales, ninguna vista del proyecto referencia ya un
+  CDN: verificado con un buscador sobre `app/`, `config/`, `views/` y `public/`, y
+  en el navegador con las pantallas reales (`externas: []` en analítica y
+  seguridad). `EditorKit` **deja de tener respaldos de CDN**: si el contexto del
+  lienzo no llega, se queda sin esas hojas en vez de pedirlas a un tercero por su
+  cuenta.
+- **La fuente Inter y JetBrains Mono se sirven desde el propio proyecto**, con sus
+  `.woff2` y solo los subconjuntos `latin` y `latin-ext`: 136 KB y 44 KB. El panel
+  no cargaba ninguna fuente (usaba la del sistema aunque `maker.css` declara Inter);
+  ahora la sirve él mismo. La web pública, el editor y el lienzo usan las mismas.
+- **CodeMirror, Bootstrap y Bootstrap Icons también se sirven desde el propio
+  proyecto.** CodeMirror **5.65.21** (última de la rama 5; la 6 es otra API), con
+  sus tres hojas y las quince piezas que usan las pestañas HTML/CSS/PHP/JS;
+  Bootstrap **5.3.9** y sus iconos **1.13.2**, con las tipografías de los iconos
+  en `fonts/` para que las rutas relativas resuelvan. Afecta al panel, a la web
+  pública, al editor de páginas, al de plantillas, al constructor del pie y al
+  editor de componentes. El lienzo del editor carga los **mismos** ficheros que
+  la web pública, así que desaparece la diferencia de versión entre lo que se
+  edita y lo que se publica. Ficha de versiones, licencias y procedimiento de
+  actualización en `public/assets/vendor/README.md`.
+- **GrapesJS y sus plugins se sirven desde el propio proyecto.**
+  `public/assets/vendor/grapesjs/` guarda el núcleo (**grapesjs 0.23.9**, la
+  última publicada) con su hoja de estilos y los seis plugins compatibles, cada
+  uno en su última versión. El editor ya no depende de jsDelivr para funcionar:
+  sin internet, el builder visual sigue arrancando. `public/assets/vendor/grapesjs/README.md`
+  documenta versión, origen, licencias y cómo actualizar. Se piden con
+  `asset_versioned()`, así que una actualización llega sin pelear con la caché.
+- **El lienzo del builder pinta con los estilos del sitio público.** Antes el
+  iframe de GrapesJS solo cargaba Bootstrap y las fuentes: se editaba en claro,
+  sin los colores de Configuración y sin la tipografía del sitio, así que lo que
+  se veía no era lo que se publicaba. Ahora `EditorKit` carga, en este orden,
+  la fuente, Bootstrap, `public-site.css` y `/public-theme.css`, y aplica al
+  documento del iframe el mismo `data-bs-theme` y el ámbito `body.public-site`
+  que usa `views/public/layout.php`. Los tres editores (páginas, plantillas y
+  pie) reciben el contexto desde un único parcial.
+- **`public/assets/css/public-site.css`**: el sistema visual de la web pública
+  sale de dentro de la vista y pasa a ser una hoja cacheable. El layout público
+  la enlaza y el lienzo carga la misma URL; una sola definición para los dos.
+  La migración es literal: 525 líneas movidas sin cambiar una regla.
+- **La vista previa del builder usa esas mismas hojas.** Montaba su propio
+  `<head>` con dos CDN a mano, así que previsualizar y publicar daban dos
+  páginas distintas. Ahora delega en `EditorKit.previewDocument()`.
+- **La fuente Inter se carga en el sitio público.** `public-site.css` la declara
+  como primera familia, pero el layout no la pedía: el visitante veía la fuente
+  del sistema. Se enlaza con los pesos 400–700, los mismos que usa la hoja.
+
+### Corregido
+
+- **Los proveedores de medición ya tienen permiso declarado.** `AnalyticsController::providers`
+  y `::saveProviders` eran las dos únicas acciones del panel fuera del mapa de
+  `config/permissions.php`: el controlador ya exigía `settings.manage` con
+  `guardManage()`, pero el Router no lo aplicaba desde el mapa, así que quedaban
+  como hueco en `tests/seguridad/check.php`. Ahora están mapeadas a
+  `settings.manage` —no a `analytics.view`, porque guardan qué scripts de terceros
+  se inyectan en la web pública— y el enlace «Proveedores de medición» se oculta a
+  quien no puede usarlo, para no ofrecer un enlace que responde 403.
+  **Cobertura del mapa: 233 acciones, 0 sin clasificar.**
+- **Los plugins de GrapesJS ahora cargan de verdad.** Ninguno se autorregistraba:
+  los bundles son UMD y exponen su función en `window[<paquete>].default`, así que
+  `plugins: ['gjs-blocks-basic', …]` no encontraba nada y esos bloques
+  (formularios, pestañas, código, exportar) faltaban del panel sin ningún error.
+  Con GrapesJS 0.23 la API de registro por nombre está obsoleta, así que
+  `EditorKit.readyPlugins()` entrega directamente las funciones y cada una lleva
+  sus opciones dentro. Resultado medido en un navegador real: **308 bloques**, 69
+  categorías, 45 comandos y sin avisos de plugins ausentes.
+- **Cuatro URLs del CDN estaban mal y tres apuntaban a ficheros inexistentes.**
+  Los paquetes publican `dist/index.js` (no `dist/index.min.js`, que solo
+  funcionaba por la minificación automática de jsDelivr) o un fichero con su
+  nombre (`grapesjs-tabs.min.js`, `grapesjs-touch.min.js`). Corregidas y
+  verificadas una a una.
+- **`grapesjs-blocks-bootstrap5` retirado.** Sus tres versiones publicadas
+  (0.2.26, 0.2.29, 0.2.31) lanzan «Cannot set property defaults of #<o> which has
+  only a getter» con GrapesJS 0.21.10 y dejaban el editor sin arrancar. Es un
+  paquete deprecado; los bloques de Bootstrap 5 los aporta la biblioteca propia
+  (`public/assets/js/blocks/*.js`). Además, cada plugin se registra envuelto: si
+  uno falla al inicializarse ya no se lleva por delante al resto del editor.
+- **`filterPlugins` usaba el global `grapesjs`** en vez de `window.grapesjs`, un
+  patrón que funciona por accidente en el navegador y rompe en cuanto el código se
+  prueba fuera de él.
+- **El editor ya no puede quedarse sin bloques por una copia vieja en caché.**
+  Los activos del editor (`grapesjs-shared.js`, `blocks-library.js` y su hoja) se
+  servían sin `?v=`, así que tras un despliegue el navegador podía ejecutar la
+  versión anterior mientras el HTML pedía una API nueva. Ahora van versionados por
+  fecha de archivo y las llamadas nuevas (`attachCanvasContext`,
+  `previewDocument`) se comprueban con `typeof` antes de usarse: si falta, el
+  editor arranca igual y solo se pierde el tema del lienzo.
+- **El manejador de errores ya no oculta el error real.** `Router::handleException()`
+  pasaba `Throwable::getCode()` a `Response::abort(int)`, y `PDOException`
+  devuelve ahí el SQLSTATE como texto (`'42S02'`): el visitante recibía un
+  `TypeError` en lugar del fallo. El código se normaliza a un estado 4xx/5xx y el
+  detalle técnico solo se muestra con `APP_DEBUG` activo.
+- **Sin mensaje, la página de error ya no imprime un párrafo vacío.**
+
+### Eliminado
+
+- **34 archivos muertos del proyecto, 717 KB.** Eran copias que declaraban la misma
+  clase que un archivo vivo, versiones antiguas con sufijo (`PagesController-.php`,
+  `PagesController1.php`, `PageModel0.php`, `PageService-ai.php`…) y material
+  abandonado. Comprobado uno a uno: ni una ruta, ni un `require`, ni una vista los
+  referenciaba; el autoloader nunca podía cargarlos porque el nombre del archivo no
+  coincidía con la clase. Se van también `views/pages/editor.php` (builder antiguo
+  duplicado, sin ruta), `public/page.php` (renderizador público antiguo, con su CSS
+  incrustado), tres maquetas de diseño (`public/assets/_*.html`), `collabotarion.js`
+  (con la errata, que ninguna vista cargaba), `collaboration.css` y todo
+  `private/assets/` (copias de hojas de estilo que nada usaba).
+  Se conserva `app/Controllers/PageController.php`: está registrado en
+  `app/bootstrap.php`, así que retirarlo obliga a tocar el contenedor y ninguna
+  prueba cubre ese archivo. La lista negra de `01-TOOLS/despliegue/build-backup.php`
+  se queda como está: si alguno reaparece, el paquete de producción lo sigue
+  excluyendo.
+- **Font Awesome fuera del editor.** No quedaba ni una clase `fa-*` en bloques,
+  vistas ni estilos: la hoja se cargaba para nada. GrapesJS, además, pedía por su
+  cuenta Font Awesome 4.7 a cdnjs y enviaba telemetría a `app.grapesjs.com`; las dos
+  cosas se desactivan en la inicialización del editor (`cssIcons: ''`,
+  `telemetry: false`). Medido en el navegador: **cero peticiones a terceros** al
+  abrir el builder.
+
+### Documentación
+
+- **`docs/ESPECIFICACIONES_TECNICAS.md`: R-03 cerrado y R-04 actualizado.** R-03
+  (diez controladores muertos y ~590 KB de duplicados) pasa a **RESUELTO** con el
+  detalle de lo borrado y la única excepción conservada (`PageController.php`,
+  registrado en el contenedor). R-04 deja de decir «85 referencias CDN sin SRI»:
+  ya no hay ninguna, así que el SRI no aplica; siguen abiertos la CSP, el HSTS y
+  el XSS de `content_js`. El resumen por severidad refleja el cambio.
+
+### Pruebas
+
+- `tests/builder/canvas.php` y `tests/builder/canvas.test.js`: comprueban el
+  orden de las hojas, que el contexto se aplique **solo** al iframe, que se
+  reaplique al recargar el frame y que el panel siga sin cargar ninguna hoja
+  pública.
+- `tests/rutas/error-handler.php`: reproduce el `TypeError` con una excepción
+  real de PDO.
+- `tests/public-layout/check.php`: actualizado a la hoja compartida.
+
+Sin cambios en la base de datos: la restauración del entorno fue una operación
+de recuperación, no una migración del proyecto.
+
+---
+
 ## [1.1.1] · 2026-11-03
 
 ### Cambiado

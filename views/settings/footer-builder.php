@@ -121,7 +121,8 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
     }
 
     const kit = window.EditorKit;
-    const plugins = kit.filterPlugins(kit.PLUGIN_NAMES);
+    // GrapesJS 0.23 ya no registra plugins por nombre: se pasan como funciones.
+    const plugins = kit.readyPlugins();
 
     let datos = null;
     if (window.__FOOTER_DATA__) {
@@ -147,11 +148,14 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
     // asignación a variable no declarada lanzaría ReferenceError.
     window.gjsEditor = grapesjs.init({
         container: '#gjs',
+        // Sin Font Awesome ajeno (la interfaz usa Bootstrap Icons) y sin telemetría
+        // a app.grapesjs.com: ver el mismo bloque en views/pages/builder.php.
+        cssIcons: '',
+        telemetry: false,
         height: '60vh',
         fromElement: !datos,
         storageManager: false,
-        plugins: plugins.enabled,
-        pluginsOpts: kit.PLUGINS_OPTS,
+        plugins: plugins.plugins,
         assetManager: {
             assets: ASSETS,
             upload: <?= json_encode($uploadUrl ?? '', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>,
@@ -171,6 +175,14 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
             ],
         },
     });
+
+    // El lienzo se pinta como el sitio publicado: tema y ámbito dentro del
+    // iframe. El pie se ve con los colores reales antes de publicarlo.
+    // Con guardia: una copia antigua de EditorKit en caché no debe dejar el
+    // constructor sin bloques.
+    if (typeof kit.attachCanvasContext === 'function') {
+        kit.attachCanvasContext(window.gjsEditor);
+    }
 
     // Bloques del constructor: MISMOS ficheros, mismas exclusiones y mismo orden
     // que el editor de páginas y el de plantillas. La regla vive en

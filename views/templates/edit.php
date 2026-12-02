@@ -1089,7 +1089,10 @@ function initCodeMirror() {
 function initGrapesJS() {
     if (gjsEditor) return gjsEditor;
 
-    const pluginSelection = EditorKit.filterPlugins(EditorKit.PLUGIN_NAMES);
+    // GrapesJS 0.23 ya no admite registrar plugins por nombre: se pasan como
+    // funciones. EditorKit las envuelve una a una para que ninguna pueda tumbar
+    // la inicialización.
+    const pluginSelection = EditorKit.readyPlugins();
     if (pluginSelection.skipped.length) {
         console.warn('Plugins de GrapesJS no disponibles (se omiten): ' + pluginSelection.skipped.join(', '));
         showToast('⚠ Sin plugin: ' + pluginSelection.skipped.join(', '), 'warning');
@@ -1097,6 +1100,10 @@ function initGrapesJS() {
 
     gjsEditor = grapesjs.init({
         container: '#gjs',
+        // Sin Font Awesome ajeno (la interfaz usa Bootstrap Icons) y sin telemetría
+        // a app.grapesjs.com: ver el mismo bloque en views/pages/builder.php.
+        cssIcons: '',
+        telemetry: false,
         showOffsets: true,
         fromElement: false,
         noticeOnUnload: false,
@@ -1106,8 +1113,7 @@ function initGrapesJS() {
         selectorManager: { componentFirst: true },
         components: templateData.html || '',
         style: templateData.css || '',
-        plugins: pluginSelection.enabled,
-        pluginsOpts: EditorKit.PLUGINS_OPTS,
+        plugins: pluginSelection.plugins,
         canvas: {
             styles: EditorKit.CANVAS_STYLES,
             scripts: EditorKit.CANVAS_SCRIPTS
@@ -1133,6 +1139,15 @@ function initGrapesJS() {
         traitManager: { scrollTraits: true },
         colorPicker: { appendTo: 'parent' }
     });
+
+    // El lienzo se pinta como el sitio publicado: `data-bs-theme` y `public-site`
+    // dentro del iframe. Sin esto la plantilla se veía en claro y sin los colores
+    // de Configuración. El cromo del editor no se toca.
+    // Con guardia: una copia antigua de EditorKit en caché no debe matar el
+    // arranque del editor (dejaría el panel sin bloques).
+    if (typeof EditorKit.attachCanvasContext === 'function') {
+        EditorKit.attachCanvasContext(gjsEditor);
+    }
 
     // Restaurar el proyecto guardado (ids, estilos y componentes que el HTML/CSS
     // plano no puede representar). Mismo mecanismo que el builder de páginas.

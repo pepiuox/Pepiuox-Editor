@@ -229,6 +229,13 @@ return [
     AnalyticsController::class . '::index'      => 'analytics.view',
     AnalyticsController::class . '::export'     => 'analytics.view',
     AnalyticsController::class . '::apiSummary' => 'analytics.view',
+    // Los proveedores de medición no son «ver métricas»: guardan qué scripts de
+    // terceros se inyectan en la web pública (Google Tag Manager, Plausible,
+    // Yandex…). Se exige `settings.manage`, que es justo lo que ya comprueba el
+    // controlador con `guardManage()`: así el mapa y el controlador no pueden
+    // discrepar.
+    AnalyticsController::class . '::providers'     => 'settings.manage',
+    AnalyticsController::class . '::saveProviders' => 'settings.manage',
 
     AuditController::class . '::index'       => 'audit.view',
     AuditController::class . '::export'      => 'audit.view',

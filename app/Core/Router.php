@@ -28,6 +28,15 @@ class Router
     private string $basePath = '';
 
     /**
+     * Modo depuración, leído una sola vez de `config/config.php`.
+     *
+     * `null` significa «todavía no se ha consultado».
+     *
+     * @var bool|null
+     */
+    private ?bool $debug = null;
+
+    /**
      * Mapa `Controlador::método` → permiso exigido.
      *
      * Existe porque `PermissionMiddleware` no estaba aplicado en ninguna ruta y
@@ -455,19 +464,69 @@ class Router
     {
         error_log('[Router] ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine());
 
-        $code = $e->getCode();
-        if ($code < 100 || $code > 599) {
-            $code = 500;
-        }
+        $code   = $this->httpCodeFor($e);
+        $detail = $this->debugEnabled() ? $e->getMessage() : '';
 
         if ($request->isAjax()) {
-            Response::json([
-                'success' => false,
-                'error' => 'Error interno del servidor',
-            ], $code);
+            $payload = ['success' => false, 'error' => 'Error interno del servidor'];
+            if ($detail !== '') {
+                $payload['detail'] = $detail;
+            }
+            Response::json($payload, $code);
         } else {
-            Response::abort($code, $e->getMessage());
+            Response::abort($code, $detail);
         }
+    }
+
+    /**
+     * Traduce el código de una excepción a un estado HTTP utilizable.
+     *
+     * `Throwable::getCode()` no es un estado HTTP: `PDOException` devuelve el
+     * SQLSTATE como texto (`'42S02'`) y el resto de excepciones suele dejarlo
+     * en 0. Se aceptan solo estados de error reales (4xx y 5xx); cualquier otro
+     * valor cae a 500.
+     *
+     * Sin esta normalización, `Response::abort(int $code)` recibía una cadena y
+     * el manejador de errores moría con un `TypeError` que ocultaba la causa.
+     *
+     * @param  Throwable $e Excepción capturada por el despacho
+     * @return int          Estado HTTP entre 400 y 599
+     * @since  1.1.2
+     */
+    private function httpCodeFor(Throwable $e): int
+    {
+        $code = (int) $e->getCode();
+
+        return ($code >= 400 && $code <= 599) ? $code : 500;
+    }
+
+    /**
+     * ¿Está activada la depuración (`debug` de `config/config.php`)?
+     *
+     * Decide si el detalle técnico de una excepción puede mostrarse. En
+     * producción la respuesta es genérica y el detalle queda solo en el log:
+     * un mensaje de PDO revela nombres de tabla y de base de datos.
+     *
+     * Si la configuración no se puede leer se asume **no** depurar: ante la
+     * duda, no se filtra información interna.
+     *
+     * @return bool
+     * @since  1.1.2
+     */
+    private function debugEnabled(): bool
+    {
+        if ($this->debug !== null) {
+            return $this->debug;
+        }
+
+        try {
+            $cfg = require CONFIG_PATH . '/config.php';
+            $this->debug = (bool) ($cfg['debug'] ?? false);
+        } catch (Throwable) {
+            $this->debug = false;
+        }
+
+        return $this->debug;
     }
 
     // ──────────────────────────────────────────────────────────────

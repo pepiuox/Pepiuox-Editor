@@ -91,6 +91,32 @@ if (!function_exists('public_theme_css_url')) {
     }
 }
 
+if (!function_exists('public_site_css_url')) {
+    /**
+     * URL de la hoja del sistema visual público (`public-site.css`).
+     *
+     * Es la hoja estática que define cómo se ve una página publicada. La usan
+     * dos consumidores y por eso vive en un solo sitio: el `<head>` de
+     * `views/public/layout.php` y el lienzo del builder (dentro del iframe de
+     * GrapesJS). Si cada uno compusiera su URL, un cambio de ruta en uno dejaría
+     * al otro sin estilos.
+     *
+     * El `?v=` sale de la fecha del archivo: al tocar la hoja cambia la URL y
+     * ningún navegador sirve la versión vieja.
+     *
+     * @return string URL absoluta con la huella del archivo
+     * @since  1.1.2
+     */
+    function public_site_css_url(): string
+    {
+        $relativo = 'css/public-site.css';
+        $archivo  = ASSETS_PATH . '/css/public-site.css';
+        $huella   = is_file($archivo) ? (string) filemtime($archivo) : '1';
+
+        return asset($relativo) . '?v=' . $huella;
+    }
+}
+
 if (!function_exists('public_is_dark')) {
     /**
      * ¿El tema público configurado es oscuro? Decide `data-bs-theme`.

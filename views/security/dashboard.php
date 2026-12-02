@@ -468,7 +468,7 @@ SESIONES ACTIVAS Y ACTIVIDAD SOSPECHOSA
 <!-- ═══════════════════════════════════════════════════════════════════
 CHART.JS
 ═══════════════════════════════════════════════════════════════════ -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="<?= e(asset_versioned('vendor/chartjs/chart.umd.min.js')) ?>"></script>
 <script>
 Chart.defaults.color = '#8b949e';
 Chart.defaults.borderColor = '#30363d';

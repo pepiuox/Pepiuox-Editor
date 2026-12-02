@@ -183,6 +183,38 @@ $permisosUsados = array_values(array_unique(array_values($mapa)));
 $desconocidos   = array_values(array_diff($permisosUsados, $catalogo));
 comprobar('todos los permisos del mapa existen en el catálogo', $desconocidos === [], implode(', ', $desconocidos));
 
+// ── Proveedores de medición: exigen configuración, no solo ver métricas ──
+//
+// Eran las dos únicas acciones del panel sin clasificar: `providers` y
+// `saveProviders` se guardaban con `guardManage()` en el controlador, pero sin
+// entrada en el mapa. Esa doble fuente es la que puede discrepar, así que se
+// comprueba que las dos apuntan al mismo permiso que usa el controlador.
+$controllerAnalitica = (string) file_get_contents(APP_PATH . '/Controllers/AnalyticsController.php');
+preg_match("/PERMISSION\s*=\s*'([a-z.]+)'/", $controllerAnalitica, $permisoControlador);
+$permisoControlador = $permisoControlador[1] ?? '(no encontrado)';
+
+comprobar(
+    'los proveedores de medición están en el mapa',
+    isset($mapa['App\\Controllers\\AnalyticsController::providers'], $mapa['App\\Controllers\\AnalyticsController::saveProviders'])
+);
+comprobar(
+    'su permiso es settings.manage (no analytics.view)',
+    ($mapa['App\\Controllers\\AnalyticsController::providers'] ?? '') === 'settings.manage'
+    && ($mapa['App\\Controllers\\AnalyticsController::saveProviders'] ?? '') === 'settings.manage',
+    'mapa: ' . ($mapa['App\\Controllers\\AnalyticsController::providers'] ?? 'sin entrada')
+);
+comprobar(
+    'el mapa y el guardia del controlador piden el mismo permiso',
+    $permisoControlador === 'settings.manage'
+    && ($mapa['App\\Controllers\\AnalyticsController::providers'] ?? '') === $permisoControlador,
+    'controlador: ' . $permisoControlador
+);
+comprobar(
+    'las dos acciones del controlador pasan por guardManage',
+    substr_count($controllerAnalitica, '$this->guardManage(') >= 2,
+    'llamadas: ' . substr_count($controllerAnalitica, '$this->guardManage(')
+);
+
 // ─────────────────────────────────────────────────────────────────────
 echo "\n== S-1 / S-2 · Token de tareas programadas ==\n";
 

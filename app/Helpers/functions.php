@@ -96,6 +96,32 @@ function asset(string $path): string {
 }
 
 /**
+ * Igual que `asset()`, pero con la huella del archivo en la URL.
+ *
+ * Un asset sin versión se queda cacheado en el navegador del usuario hasta que
+ * caduca o fuerza la recarga. Eso ya rompió el editor: el HTML pedía una función
+ * nueva de `grapesjs-shared.js` y el navegador seguía sirviendo el fichero
+ * antiguo, así que el editor moría con un `TypeError` antes de cargar los
+ * bloques. Con `?v=<fecha del archivo>`, tocar el fichero cambia la URL y no hay
+ * caché vieja posible.
+ *
+ * @param  string $path Ruta del asset relativa a `public/assets`
+ * @return string       URL con `?v=` (o sin él si el archivo no existe)
+ * @since  1.1.2
+ */
+function asset_versioned(string $path): string
+{
+    $relativo = ltrim($path, '/');
+    $archivo  = ASSETS_PATH . '/' . $relativo;
+
+    if (!is_file($archivo)) {
+        return asset($relativo);
+    }
+
+    return asset($relativo) . '?v=' . filemtime($archivo);
+}
+
+/**
  * Obtiene la URL base del sitio
  * @param string $path Ruta adicional
  * @return string URL base

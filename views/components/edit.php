@@ -47,11 +47,11 @@ $c = $component ?? ['id'=>null,'name'=>'','category'=>'general','html'=>'','css'
   </div>
 </div>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/dracula.min.css">
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/css/css.min.js"></script>
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/lib/codemirror.min.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/theme/dracula.min.css')) ?>">
+<script src="<?= e(asset_versioned('vendor/codemirror/lib/codemirror.min.js')) ?>"></script>
+<script src="<?= e(asset_versioned('vendor/codemirror/mode/htmlmixed/htmlmixed.min.js')) ?>"></script>
+<script src="<?= e(asset_versioned('vendor/codemirror/mode/css/css.min.js')) ?>"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const cmHtml = CodeMirror.fromTextArea(document.getElementById('cm-html'), { mode:'htmlmixed', theme:'dracula', lineNumbers:true });

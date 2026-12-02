@@ -1898,8 +1898,10 @@ function initCodeMirror() {
 // GRAPESJS
 // ═══════════════════════════════════════════════════════════════
 function initGrapesJS() {
-    // Solo se piden los plugins que el navegador tiene realmente registrados.
-    var pluginSelection = EditorKit.filterPlugins(EditorKit.PLUGIN_NAMES);
+    // Solo los plugins realmente presentes en la página. GrapesJS 0.23 ya no
+    // admite registrarlos por nombre: se pasan como funciones (EditorKit las
+    // envuelve una a una para que ninguna pueda tumbar la inicialización).
+    var pluginSelection = EditorKit.readyPlugins();
     if (pluginSelection.skipped.length) {
         console.warn('Plugins de GrapesJS no disponibles (se omiten): ' + pluginSelection.skipped.join(', '));
         showToast('⚠ Sin plugin: ' + pluginSelection.skipped.join(', '), 'warning');
@@ -1907,6 +1909,12 @@ function initGrapesJS() {
 
     gjsEditor = grapesjs.init({
         container: '#gjs',
+        // GrapesJS pide por defecto Font Awesome 4.7 a cdnjs y manda telemetría a
+        // app.grapesjs.com. Este editor tiene su propia interfaz con Bootstrap
+        // Icons (y sus iconos propios son SVG), así que las dos cosas sobran: cero
+        // peticiones a terceros y nada que informe de que se usa.
+        cssIcons: '',
+        telemetry: false,
         showOffsets: true,
         fromElement: false,
         noticeOnUnload: false,
@@ -1926,8 +1934,7 @@ function initGrapesJS() {
         selectorManager: { componentFirst: true },
         components: pageData.html || '<div></div>',
         style: pageData.css || '',
-        plugins: pluginSelection.enabled,
-        pluginsOpts: EditorKit.PLUGINS_OPTS,
+        plugins: pluginSelection.plugins,
         canvas: {
             styles: EditorKit.CANVAS_STYLES,
             scripts: EditorKit.CANVAS_SCRIPTS
@@ -1953,6 +1960,17 @@ function initGrapesJS() {
         traitManager: { scrollTraits: true },
         colorPicker: { appendTo: 'parent' }
     });
+
+    // El lienzo se pinta como el sitio publicado, no como el panel: `data-bs-theme`
+    // y `public-site` se aplican SOLO al documento del iframe (ver EditorKit).
+    // Se comprueba que la función exista: con una copia antigua de
+    // `grapesjs-shared.js` en caché, llamarla a ciegas mataba la inicialización
+    // y el panel se quedaba sin bloques.
+    if (typeof EditorKit.attachCanvasContext === 'function') {
+        EditorKit.attachCanvasContext(gjsEditor);
+    } else {
+        console.warn('[builder] EditorKit no expone attachCanvasContext: recarga con Ctrl+F5');
+    }
 
     // Restaurar el proyecto guardado: conserva ids, estilos y componentes que
     // el HTML/CSS plano no puede representar. Sin esto el canvas se reconstruía
@@ -2575,22 +2593,30 @@ function preview() {
     // publicado.
     html = html.replace(/<\/?body[^>]*>/gi, '');
 
-    // El CSS va en su propio <style> dentro del <head> y el JS en su propio
-    // <script> al final del <body>. Si una pieza está vacía no se imprime su
-    // etiqueta: un bloque vacío no aporta y oculta el problema.
-    var doc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
-        + '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        + '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">'
-        + '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">'
-        + (css ? '<style>' + css + '</style>' : '')
-        + '</head><body>' + html
-        + (js ? '<script>' + js + '<\/script>' : '')
-        + '</body></html>';
+    // El documento lo compone EditorKit con las mismas hojas, el mismo tema y el
+    // mismo `body.public-site` que el lienzo y que el sitio publicado. Antes se
+    // armaba aquí con dos CDN: previsualizar y publicar daban páginas distintas.
+    // Con respaldo, por si el navegador aún tiene una copia antigua de EditorKit:
+    // es preferible una vista previa básica a una vista previa rota.
+    var doc;
+    if (typeof EditorKit.previewDocument === 'function') {
+        doc = EditorKit.previewDocument({ html: html, css: css, js: js });
+    } else {
+        doc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
+            + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + '<link rel="stylesheet" href="' + (window.EDITOR_CANVAS && window.EDITOR_CANVAS.css ? window.EDITOR_CANVAS.css.bootstrap : '') + '">'
+            + (css ? '<style>' + css + '</style>' : '')
+            + '</head><body>' + html
+            + (js ? '<script>' + js + '<\/script>' : '')
+            + '</body></html>';
+    }
 
     var blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var win = window.open(url, '_blank');
 
+    // Las hojas van por URL absoluta (las compone EditorKit con las del lienzo):
+    // dentro de un blob una ruta relativa no resolvería.
     if (!win) {
         showToast('✗ El navegador bloqueó la ventana de vista previa', 'error');
     }

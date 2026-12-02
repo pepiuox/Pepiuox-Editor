@@ -8,9 +8,13 @@ $current = \App\Core\Auth::user() ?? [];
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · PePiuoX Editor</title>
-<!-- asset() resuelve automáticamente http://localhost:170/public/assets/... -->
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<!-- Fuentes, Bootstrap y sus iconos se sirven desde el propio proyecto: el panel
+     no depende de ningún CDN. Versiones y procedencia en
+     public/assets/vendor/README.md. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/fonts/inter.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/fonts/jetbrains-mono.css')) ?>">
+<link href="<?= e(asset_versioned('vendor/bootstrap/bootstrap.min.css')) ?>" rel="stylesheet">
+<link rel="stylesheet" href="<?= e(asset_versioned('vendor/bootstrap-icons/bootstrap-icons.min.css')) ?>">
 <link rel="stylesheet" href="<?= asset('css/maker.css') ?>">
 </head>
 <body>
@@ -26,7 +30,7 @@ $current = \App\Core\Auth::user() ?? [];
     </main>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script src="<?= e(asset_versioned('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script>
 <script src="<?= asset('js/app.js') ?>"></script>
 </body>
 </html>

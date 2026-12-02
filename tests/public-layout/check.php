@@ -191,12 +191,29 @@ $posMain   = strpos($doc, '<main>');
 $posFooter = strpos($doc, '</footer>');
 $posScript = strpos($doc, '<script id="page-js">');
 $posEnd    = strpos($doc, '</body>');
+$posSistema = strpos($doc, 'css/public-site.css');
 
 comprobar('el CSS de la página existe y tiene su etiqueta', $posStyle !== false);
 comprobar('el CSS de la página va dentro del <head>', $posStyle !== false && $posStyle < $posHead);
 comprobar(
-    'el CSS de la página va después de los estilos del sistema',
-    $posStyle !== false && $posStyle > (int) strpos($doc, 'Estilos del sistema')
+    'los estilos del sistema viajan en su propia hoja (public-site.css)',
+    $posSistema !== false,
+    'no se encontró el enlace a public-site.css'
+);
+comprobar(
+    'la hoja del sistema va dentro del <head> y antes del CSS de la página',
+    $posSistema !== false && $posSistema < $posHead && $posStyle !== false && $posSistema < $posStyle
+);
+$posBootstrap = strpos($doc, 'vendor/bootstrap/bootstrap.min.css');
+
+comprobar(
+    'el layout público carga Bootstrap desde el propio proyecto',
+    $posBootstrap !== false,
+    'no se encontró el enlace local a Bootstrap'
+);
+comprobar(
+    'la hoja del sistema va después de Bootstrap (si no, mandaría Bootstrap)',
+    $posSistema !== false && $posBootstrap !== false && $posSistema > $posBootstrap
 );
 comprobar('el HTML de la página va en el <main>', $posMain !== false && $posNav !== false && $posNav < $posMain);
 comprobar(
@@ -232,9 +249,13 @@ comprobar('no hay etiqueta de CSS de página', !str_contains($docVacio, 'id="pag
 comprobar('no hay etiqueta de JS de página', !str_contains($docVacio, 'id="page-js"'));
 comprobar('no hay PHP ejecutado', !str_contains($docVacio, 'PHP-SNIPPET'));
 comprobar(
-    'solo queda el <style> del sistema, ninguno de la página',
-    substr_count($docVacio, '<style') === 1,
+    'sin CSS de página no aparece ninguna etiqueta <style>',
+    substr_count($docVacio, '<style') === 0,
     'etiquetas <style> encontradas: ' . substr_count($docVacio, '<style')
+);
+comprobar(
+    'los estilos del sistema siguen ahí aunque la página no traiga CSS',
+    str_contains($docVacio, 'css/public-site.css')
 );
 
 // CSS con solo espacios cuenta como vacío.

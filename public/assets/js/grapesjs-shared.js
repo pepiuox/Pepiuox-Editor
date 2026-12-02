@@ -13,20 +13,193 @@
 window.EditorKit = (function () {
     'use strict';
 
-    // Hojas y scripts del IFRAME del lienzo (no de la página del editor).
-    var CANVAS_STYLES = [
-        'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-        'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
-        'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css',
-        'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css'
-    ];
+    // Hojas y scripts que necesita el lienzo, independientes del tema elegido.
+    //
+    // Las URLs llegan del servidor en `EDITOR_CANVAS`: son locales (los mismos
+    // ficheros que publica el sitio), así que el lienzo no depende de ningún CDN.
+    // **No hay respaldo remoto a propósito**: si el contexto no llega, el lienzo se
+    // queda sin esas hojas (el editor sigue funcionando) en vez de pedirlas a un
+    // tercero por su cuenta. Así una instalación sana no hace ni una petición
+    // externa, y un fallo del contexto se nota en lugar de esconderse.
+    //
+    // El orden manda: Bootstrap primero y el sistema visual público después,
+    // igual que en el `<head>` de views/public/layout.php.
+    var BASE_CANVAS_STYLES = (function () {
+        var css = (window.EDITOR_CANVAS && window.EDITOR_CANVAS.css) || {};
 
-    var CANVAS_SCRIPTS = [
-        'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js'
-    ];
+        return [css.font, css.bootstrap, css.icons].filter(function (url) {
+            return typeof url === 'string' && url !== '';
+        });
+    })();
+
+    var CANVAS_SCRIPTS = (function () {
+        var scripts = (window.EDITOR_CANVAS && window.EDITOR_CANVAS.scripts) || [];
+
+        return Array.isArray(scripts) ? scripts.filter(function (url) {
+            return typeof url === 'string' && url !== '';
+        }) : [];
+    })();
+
+    /**
+     * Contexto del sitio público, tal como lo dejó `editor-assets-body.php`.
+     *
+     * @returns {{siteCss: string, themeCss: string, dark: boolean, bodyClass: string}}
+     */
+    function canvasContext() {
+        var ctx = window.EDITOR_CANVAS || {};
+
+        return {
+            siteCss: typeof ctx.siteCss === 'string' ? ctx.siteCss : '',
+            themeCss: typeof ctx.themeCss === 'string' ? ctx.themeCss : '',
+            dark: ctx.dark === true,
+            bodyClass: typeof ctx.bodyClass === 'string' && ctx.bodyClass !== ''
+                ? ctx.bodyClass
+                : 'public-site'
+        };
+    }
+
+    /**
+     * Hojas que debe cargar el iframe del lienzo, en orden de cascada.
+     *
+     * A Bootstrap le siguen la hoja del sistema público y la del tema
+     * configurado (`/public-theme.css`). Sin ellas el lienzo pinta en claro y sin
+     * colores de marca, mientras el sitio publicado pinta con su tema: lo que se
+     * edita no se parece a lo que se publica.
+     *
+     * @returns {string[]} URLs en orden de carga
+     */
+    function canvasStyles() {
+        var ctx = canvasContext();
+        var hojas = BASE_CANVAS_STYLES.slice();
+
+        if (ctx.siteCss) {
+            hojas.push(ctx.siteCss);
+        }
+        if (ctx.themeCss) {
+            hojas.push(ctx.themeCss);
+        }
+
+        return hojas;
+    }
+
+    var CANVAS_STYLES = canvasStyles();
+
+    /**
+     * Aplica al documento del iframe el contexto del sitio público.
+     *
+     * Son dos cosas y las dos hacen falta:
+     *  - `data-bs-theme` en `<html>`: Bootstrap 5.3 pinta sus variables en claro
+     *    u oscuro según este atributo. El sitio publicado lo pone desde
+     *    `PublicThemeService::isDark()`.
+     *  - `public-site` en `<body>`: toda la hoja `/public-theme.css` cuelga de ese
+     *    ámbito a propósito, para no poder alcanzar nunca al panel ni al editor.
+     *
+     * Nada de esto toca el documento del editor: solo el del iframe, así que el
+     * cromo del builder y el panel siguen con `maker.css`.
+     *
+     * @param {object} editor Instancia de GrapesJS ya creada
+     * @returns {void}
+     */
+    function applyCanvasContext(editor) {
+        if (!editor || !editor.Canvas) {
+            return;
+        }
+
+        var ctx = canvasContext();
+
+        try {
+            var doc = editor.Canvas.getDocument ? editor.Canvas.getDocument() : null;
+            if (!doc || !doc.documentElement) {
+                return;
+            }
+
+            doc.documentElement.setAttribute('data-bs-theme', ctx.dark ? 'dark' : 'light');
+
+            var body = doc.body || null;
+            if (body && body.classList && !body.classList.contains(ctx.bodyClass)) {
+                body.classList.add(ctx.bodyClass);
+            }
+        } catch (err) {
+            console.warn('[EditorKit] No se pudo aplicar el contexto público al lienzo:', err);
+        }
+    }
+
+    /**
+     * Deja el lienzo con el contexto público y lo reaplica cuando el iframe se
+     * vuelve a cargar (cambio de dispositivo, recarga del canvas, proyecto nuevo).
+     *
+     * @param {object} editor Instancia de GrapesJS ya creada
+     * @returns {void}
+     */
+    function attachCanvasContext(editor) {
+        if (!editor || typeof editor.on !== 'function') {
+            return;
+        }
+
+        applyCanvasContext(editor);
+
+        // El iframe puede no existir todavía cuando el editor acaba de arrancar:
+        // `onReady` es la garantía, y los eventos cubren las recargas posteriores
+        // (cambio de dispositivo y reconstrucción del frame).
+        if (typeof editor.onReady === 'function') {
+            editor.onReady(function () {
+                applyCanvasContext(editor);
+            });
+        }
+
+        ['load', 'canvas:frame:load', 'canvas:frame:render'].forEach(function (evento) {
+            editor.on(evento, function () {
+                applyCanvasContext(editor);
+            });
+        });
+    }
+
+    /**
+     * Escapa un valor para meterlo entre comillas dobles en un atributo.
+     *
+     * @param {string} valor Texto a escapar
+     * @returns {string}
+     */
+    function escapeAttr(valor) {
+        return String(valor)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;');
+    }
+
+    /**
+     * Documento completo para la vista previa, con los mismos estilos que el sitio.
+     *
+     * La vista previa del builder montaba su propio `<head>` con dos CDN a mano:
+     * ni tema, ni sistema visual, ni `data-bs-theme`. Resultado: previsualizar y
+     * publicar daban dos páginas distintas. Esto usa exactamente las hojas del
+     * lienzo.
+     *
+     * @param {{html?: string, css?: string, js?: string}} partes Contenido de la página
+     * @returns {string} Documento HTML completo
+     */
+    function previewDocument(partes) {
+        var ctx = canvasContext();
+        var datos = partes || {};
+
+        var hojas = canvasStyles().map(function (href) {
+            return '<link rel="stylesheet" href="' + escapeAttr(href) + '">';
+        }).join('');
+
+        var css = datos.css ? '<style>' + String(datos.css) + '</style>' : '';
+        var js = datos.js ? '<script>' + String(datos.js) + '<\/script>' : '';
+
+        return '<!DOCTYPE html><html lang="es" data-bs-theme="' + (ctx.dark ? 'dark' : 'light') + '">'
+            + '<head><meta charset="utf-8">'
+            + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + hojas + css
+            + '</head><body class="' + escapeAttr(ctx.bodyClass) + '">'
+            + (datos.html || '') + js
+            + '</body></html>';
+    }
 
     // Plugins solicitados. Se filtran contra el registro real antes de inicializar
-    // (ver filterPlugins): un nombre inexistente hacía que grapesjs.init() lanzara
+    // (ver readyPlugins): un nombre inexistente hacía que grapesjs.init() lanzara
     // «Plugin not found» y el editor entero se quedara en blanco.
     var PLUGIN_NAMES = [
         'gjs-blocks-basic',
@@ -34,9 +207,38 @@ window.EditorKit = (function () {
         'grapesjs-tabs',
         'grapesjs-custom-code',
         'grapesjs-touch',
-        'grapesjs-plugin-export',
-        'grapesjs-blocks-bootstrap5'
+        'grapesjs-plugin-export'
     ];
+
+    /**
+     * Nombre global que publica cada bundle UMD, indexado por id de plugin.
+     *
+     * Los paquetes de GrapesJS **no se autorregistran**: un build UMD expone su
+     * función en `window[<paquete>].default` y espera que la pases tú. Con
+     * `plugins: ['gjs-blocks-basic', …]` GrapesJS no encontraba ninguno y esos
+     * bloques (formularios, pestañas, exportar) desaparecían del panel sin ningún
+     * error: la lista se descartaba en silencio.
+     *
+     * Se comprobó midiendo: los bundles cargan bien y ninguno contiene una
+     * llamada al registro por nombre.
+     *
+     * **`grapesjs-blocks-bootstrap5` no está y no debe volver**: sus tres
+     * versiones publicadas (0.2.26, 0.2.29 y 0.2.31) lanzan «Cannot set property
+     * defaults of #<o> which has only a getter» al inicializarse con GrapesJS
+     * 0.21.10, después de registrar un único bloque (`bs-image`). Es un paquete
+     * deprecado y roto. Los bloques de Bootstrap 5 los aporta la biblioteca del
+     * proyecto (`public/assets/js/blocks/*.js`, más de 290 bloques).
+     *
+     * @type {Object<string, string>}
+     */
+    var PLUGIN_SOURCES = {
+        'gjs-blocks-basic': 'gjs-blocks-basic',
+        'grapesjs-plugin-forms': 'grapesjs-plugin-forms',
+        'grapesjs-tabs': 'grapesjs-tabs',
+        'grapesjs-custom-code': 'grapesjs-custom-code',
+        'grapesjs-touch': 'grapesjs-touch',
+        'grapesjs-plugin-export': 'grapesjs-plugin-export'
+    };
 
     // Opciones por plugin. Las claves son los nombres reales de plugin.
     var PLUGINS_OPTS = {
@@ -61,50 +263,82 @@ window.EditorKit = (function () {
             root: '#gjs',
             label: 'Exportar',
             modalTitle: 'Exportar HTML'
-        },
-        'grapesjs-blocks-bootstrap5': {
-            gridDevices: true,
-            blockCategories: {
-                layout: 'Bootstrap 5 · Layout',
-                components: 'Bootstrap 5 · Componentes',
-                typography: 'Bootstrap 5 · Tipografía',
-                basic: 'Bootstrap 5 · Básicos',
-                forms: 'Bootstrap 5 · Formularios'
-            }
         }
     };
 
     /**
-     * Deja pasar solo los plugins registrados en el navegador.
+     * Función de plugin que publica el bundle de un id, si está disponible.
      *
-     * @param {string[]} names Nombres solicitados
-     * @returns {{enabled: string[], skipped: string[]}}
+     * Los bundles UMD exportan la función de dos formas según la versión:
+     * directamente (`window.x === function`) o como `default` de un objeto.
+     *
+     * @param {string} id Id de plugin
+     * @returns {function|null}
      */
-    function filterPlugins(names) {
-        var registry = null;
-        try {
-            if (window.grapesjs && grapesjs.plugins && typeof grapesjs.plugins.getAll === 'function') {
-                registry = grapesjs.plugins.getAll();
+    function pluginFunction(id) {        var nombre = PLUGIN_SOURCES[id];
+        var global = nombre ? window[nombre] : null;
+
+        if (!global) {
+            return null;
+        }
+        if (typeof global === 'function') {
+            return global;
+        }
+        return typeof global.default === 'function' ? global.default : null;
+    }
+
+    /**
+     * Envuelve un plugin para que un fallo suyo no tumbe la inicialización.
+     *
+     * `grapesjs.init()` ejecuta cada plugin; si uno lanza, el editor entero se
+     * queda sin arrancar (y sin bloques). Con esta guardia el plugin falla solo y
+     * el motivo queda en la consola.
+     *
+     * @param {string}   id   Id del plugin
+     * @param {function} fn   Función original
+     * @param {object}   opts Opciones que recibe el plugin
+     * @returns {function}
+     */
+    function guardedPlugin(id, fn, opts) {
+        return function (editor) {
+            try {
+                return fn(editor, opts || {});
+            } catch (err) {
+                console.error('[EditorKit] El plugin «' + id + '» falló al inicializarse: ' + err.message);
+                return undefined;
             }
-        } catch (err) {
-            console.warn('[EditorKit] No se pudo leer el registro de plugins:', err);
-        }
+        };
+    }
 
-        // Sin registro accesible se confía en la lista tal cual.
-        if (!registry) {
-            return { enabled: names.slice(), skipped: [] };
-        }
-
-        var enabled = [];
+    /**
+     * Plugins listos para `grapesjs.init({ plugins: [...] })`.
+     *
+     * GrapesJS 0.23 **retiró** el registro por nombre: esa API está obsoleta y
+     * avisa por consola. La forma vigente es pasar las funciones.
+     * Como los options de `pluginsOpts` solo funcionaban con ids, aquí viajan
+     * dentro de cada envoltura: el plugin recibe sus opciones igual que antes.
+     *
+     * Cada plugin va envuelto: si uno revienta al inicializarse (como hacía
+     * `grapesjs-blocks-bootstrap5`), se pierde ese plugin y nada más.
+     *
+     * @returns {{plugins: function[], skipped: string[]}}
+     */
+    function readyPlugins() {
+        var plugins = [];
         var skipped = [];
-        names.forEach(function (name) {
-            if (Object.prototype.hasOwnProperty.call(registry, name)) {
-                enabled.push(name);
-            } else {
-                skipped.push(name);
+
+        PLUGIN_NAMES.forEach(function (id) {
+            var fn = pluginFunction(id);
+
+            if (!fn) {
+                skipped.push(id);
+                return;
             }
+
+            plugins.push(guardedPlugin(id, fn, PLUGINS_OPTS[id]));
         });
-        return { enabled: enabled, skipped: skipped };
+
+        return { plugins: plugins, skipped: skipped };
     }
 
     /**
@@ -166,7 +400,12 @@ window.EditorKit = (function () {
         CANVAS_SCRIPTS: CANVAS_SCRIPTS,
         PLUGIN_NAMES: PLUGIN_NAMES,
         PLUGINS_OPTS: PLUGINS_OPTS,
-        filterPlugins: filterPlugins,
-        loadBlockScripts: loadBlockScripts
+        readyPlugins: readyPlugins,
+        loadBlockScripts: loadBlockScripts,
+        canvasContext: canvasContext,
+        canvasStyles: canvasStyles,
+        applyCanvasContext: applyCanvasContext,
+        attachCanvasContext: attachCanvasContext,
+        previewDocument: previewDocument
     };
 })();

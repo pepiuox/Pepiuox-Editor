@@ -5,9 +5,15 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
 
 <div class="d-flex justify-between align-center mb-3 flex-wrap gap-2">
   <h2 class="mb-0"><i class="bi bi-graph-up text-primary"></i> Métricas avanzadas</h2>
+  <?php
+  // Proveedores de medición exige `settings.manage`, no `analytics.view`: guarda
+  // qué scripts de terceros se inyectan en la web pública. Sin esta guarda, quien
+  // solo puede ver métricas encontraría un enlace que responde 403.
+  if (\App\Core\Auth::can('settings.manage')): ?>
   <a href="<?= url('admin/analytics/proveedores') ?>" class="btn btn-ghost btn-sm">
     <i class="bi bi-broadcast"></i> Proveedores de medición
   </a>
+  <?php endif; ?>
   <form method="get" action="<?= url('admin/analytics') ?>" class="d-flex gap-2">
     <select name="days" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
       <?php foreach ([7=>'7 días',15=>'15 días',30=>'30 días',60=>'60 días',90=>'90 días'] as $k=>$v): ?>
@@ -158,7 +164,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
 </div>
 
 <!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="<?= e(asset_versioned('vendor/chartjs/chart.umd.min.js')) ?>"></script>
 <script>
 Chart.defaults.color = '#8b949e';
 Chart.defaults.borderColor = '#30363d';

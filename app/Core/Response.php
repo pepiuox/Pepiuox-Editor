@@ -67,6 +67,14 @@ class Response
         }
 
         $safeMessage = htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+
+        // Sin mensaje no se imprime el párrafo: un hueco vacío bajo el título
+        // parece un fallo de maquetación. `Router` solo manda mensaje cuando la
+        // depuración está activa.
+        $messageBlock = $safeMessage !== ''
+            ? '<p class="error-msg">' . $safeMessage . '</p>'
+            : '';
+
         echo <<<HTML
         <!DOCTYPE html>
         <html lang="es">
@@ -89,7 +97,7 @@ class Response
             <div class="error-box">
                 <div class="error-code">{$code}</div>
                 <h1 class="error-title">{$title}</h1>
-                <p class="error-msg">{$safeMessage}</p>
+                {$messageBlock}
                 <a href="/">← Volver al inicio</a>
             </div>
         </body>

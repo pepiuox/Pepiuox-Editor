@@ -171,7 +171,12 @@ if (preg_match_all('#<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script>#is', $htmlBuil
 comprobar('ningún bloque de script contiene etiquetas de script', $cuerposRotos === 0, (string) $cuerposRotos);
 
 comprobar('existe el contenedor de GrapesJS', str_contains($htmlBuilder, 'id="gjs"'));
-comprobar('carga el núcleo de GrapesJS', str_contains($htmlBuilder, 'grapesjs@'));
+comprobar('carga el núcleo de GrapesJS', str_contains($htmlBuilder, 'vendor/grapesjs/grapes.min.js'));
+comprobar(
+    'y lo sirve el propio proyecto, no un CDN',
+    !str_contains($htmlBuilder, 'cdn.jsdelivr.net/npm/grapesjs'),
+    'queda una referencia al CDN para el núcleo del editor'
+);
 comprobar('carga la utilidad compartida EditorKit', str_contains($htmlBuilder, 'grapesjs-shared.js'));
 comprobar('carga la biblioteca de bloques', str_contains($htmlBuilder, 'blocks-library.js'));
 comprobar('declara la lista de bloques en el HTML servido',
