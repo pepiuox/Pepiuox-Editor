@@ -659,6 +659,11 @@ class SettingsController
      */
     public function footerUpload(Request $req): void
     {
+        // El cargador del editor (EditorKit.uploadAssets) envía `_csrf_token` en el
+        // FormData. Sin esta comprobación, un formulario de otro sitio podía subir
+        // archivos con la sesión abierta de un administrador.
+        CSRF::guard();
+
         $this->guardManage();
 
         $resultado = (new \App\Services\AssetUploadService())->store($_FILES['files'] ?? null);

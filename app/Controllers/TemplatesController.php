@@ -237,6 +237,10 @@ class TemplatesController
      */
     public function uploadAsset(Request $request, array $params): void
     {
+        // El cliente del editor de plantillas ya envía `_csrf_token` en el
+        // FormData (`handleAssetUpload`); faltaba comprobarlo aquí.
+        CSRF::guard();
+
         $id = (int)($params['id'] ?? 0);
 
         if (!$this->templateService->find($id)) {

@@ -615,6 +615,77 @@ comprobar(
     'quien edite una página no debe poder ejecutar código sin que el dueño lo active'
 );
 
+echo "\n== S-12 · Subidas de archivos: CSRF y validación en servidor ==\n";
+
+// 1. Todo endpoint de subida tiene que comprobar el token en servidor.
+$rutasSubida = array_filter($todas, static fn (array $r): bool => stripos($r[2], 'upload') !== false || stripos($r[4], 'upload') !== false);
+$sinCsrf = [];
+foreach ($rutasSubida as $r) {
+    [$todo, $metodoHttp, $uri, $clase, $accion] = $r;
+    $codigoControlador = (string) file_get_contents(APP_PATH . '/Controllers/' . $clase . '.php');
+    preg_match_all('/^[ \t]*(?:final\s+)?(?:public|private|protected)\s+function\s+' . preg_quote($accion, '/') . '\s*\(/m', $codigoControlador, $pos, PREG_OFFSET_CAPTURE);
+    $protegido = false;
+    foreach ($pos[0] as $p) {
+        $trozo = substr($codigoControlador, $p[1], 4000);
+        if (strpos($trozo, 'CSRF::') !== false || strpos($trozo, 'csrf_guard(') !== false) {
+            $protegido = true;
+            break;
+        }
+    }
+    if (!$protegido) {
+        $sinCsrf[] = $clase . '::' . $accion;
+    }
+}
+comprobar(
+    'las ' . count($rutasSubida) . ' rutas de subida comprueban el token CSRF',
+    $sinCsrf === [],
+    implode(', ', $sinCsrf)
+);
+
+// 2. El servicio valida de verdad: extensión, tamaño y MIME real (finfo).
+$servicioSubida = (string) file_get_contents(APP_PATH . '/Services/AssetUploadService.php');
+comprobar('rechaza extensiones fuera de la lista blanca', str_contains($servicioSubida, 'ALLOWED_EXTENSIONS'));
+comprobar('aplica un tope de tamaño en servidor', str_contains($servicioSubida, 'MAX_BYTES'));
+comprobar('comprueba el MIME real con finfo, no el que declara el cliente',
+    str_contains($servicioSubida, 'new \\finfo(') && str_contains($servicioSubida, "str_starts_with(\$mime, 'image/')"));
+comprobar('renombra el archivo con bytes aleatorios',
+    str_contains($servicioSubida, 'bin2hex(random_bytes('));
+
+// Prueba real del servicio con tres casos, sin depender de una subida HTTP:
+// lo que se comprueba es el rechazo (antes de `move_uploaded_file`).
+$tmpDir = sys_get_temp_dir() . '/ppf-upload-' . bin2hex(random_bytes(4));
+mkdir($tmpDir, 0775, true);
+$casos = [];
+
+$falso = $tmpDir . '/shell.png';
+file_put_contents($falso, "<?php echo 'pwned';");
+$casos['un .png que en realidad es PHP'] = [$falso, 'shell.png', strlen("<?php echo 'pwned';")];
+
+$grande = $tmpDir . '/grande.png';
+file_put_contents($grande, str_repeat('x', 6 * 1024 * 1024));
+$casos['un archivo de 6 MB'] = [$grande, 'grande.png', 6 * 1024 * 1024];
+
+$ejecutable = $tmpDir . '/script.exe';
+file_put_contents($ejecutable, 'MZ');
+$casos['una extensión no permitida'] = [$ejecutable, 'script.exe', 2];
+
+$servicio = new \App\Services\AssetUploadService();
+foreach ($casos as $descripcion => $caso) {
+    [$ruta, $nombre, $tamano] = $caso;
+    $resultado = $servicio->store([
+        'name'     => [$nombre],
+        'type'     => ['image/png'],
+        'tmp_name' => [$ruta],
+        'error'    => [UPLOAD_ERR_OK],
+        'size'     => [$tamano],
+    ]);
+    comprobar('el servicio rechaza ' . $descripcion,
+        $resultado['uploaded'] === [] && $resultado['errors'] !== [],
+        'aceptado: ' . json_encode($resultado));
+    @unlink($ruta);
+}
+@rmdir($tmpDir);
+
 echo "\n" . str_repeat('-', 56) . "\n";
 printf("Comprobaciones: %d · Fallos: %d\n", $total, $fallos);
 exit($fallos === 0 ? 0 : 1);

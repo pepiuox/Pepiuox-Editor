@@ -79,6 +79,9 @@ try {
             'scripts'   => [
                 asset_versioned('vendor/bootstrap/bootstrap.bundle.min.js'),
             ],
+            // Token CSRF para las subidas del editor: GrapesJS sube por su cuenta
+            // y sin token, y el servidor debe rechazarlo (ver EditorKit.uploadAssets).
+            'csrf'      => \App\Core\CSRF::token(),
             // Clase que activa el tema dinámico dentro del lienzo.
             'bodyClass' => 'public-site',
         ],

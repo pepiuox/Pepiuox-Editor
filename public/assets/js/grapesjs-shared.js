@@ -342,6 +342,124 @@ window.EditorKit = (function () {
     }
 
     /**
+     * Token CSRF de la página.
+     *
+     * Llega en `EDITOR_CANVAS.csrf` (lo emite `editor-assets-body.php`). Si no
+     * estuviera, se busca el campo oculto que imprimen los formularios.
+     *
+     * @returns {string}
+     */
+    function csrfToken() {
+        var ctx = window.EDITOR_CANVAS || {};
+
+        if (typeof ctx.csrf === 'string' && ctx.csrf !== '') {
+            return ctx.csrf;
+        }
+
+        var campo = document.querySelector('input[name="_csrf_token"]');
+
+        return campo && typeof campo.value === 'string' ? campo.value : '';
+    }
+
+    /**
+     * Sube imágenes al servidor y las añade al gestor de activos del editor.
+     *
+     * Existe porque el gestor de GrapesJS sube por su cuenta, sin el token CSRF:
+     * el servidor lo rechaza (y debe rechazarlo). Aquí se compone el `FormData`
+     * con `files[]` y `_csrf_token`, se validan tamaño y tipo en cliente —el
+     * servidor vuelve a validarlos— y se avisa por el canal que indique quien
+     * llama, sin acoplarse a un `toast` concreto.
+     *
+     * @param {Event}  evento             Evento de arrastre o de selección de ficheros
+     * @param {object} opciones
+     * @param {object} opciones.editor    Instancia de GrapesJS (para el AssetManager)
+     * @param {string} opciones.url       Endpoint que recibe la subida
+     * @param {string} [opciones.csrf]    Token; por defecto el de la página
+     * @param {number} [opciones.maxBytes] Tope por archivo (5 MB por defecto)
+     * @param {function} [opciones.onWarning] Cómo avisar al usuario
+     * @param {function} [opciones.onDone]   Se llama con los activos añadidos
+     * @returns {void}
+     */
+    function uploadAssets(evento, opciones) {
+        var opts = opciones || {};
+        var files = evento && evento.dataTransfer
+            ? evento.dataTransfer.files
+            : (evento && evento.target ? evento.target.files : null);
+
+        if (!files || !files.length || !opts.url) {
+            return;
+        }
+
+        var avisar = typeof opts.onWarning === 'function' ? opts.onWarning : function (msg) { console.warn(msg); };
+        var tope = typeof opts.maxBytes === 'number' ? opts.maxBytes : 5 * 1024 * 1024;
+        var formData = new FormData();
+        var validos = 0;
+        var i;
+
+        for (i = 0; i < files.length; i++) {
+            if (files[i].size > tope) {
+                avisar('Archivo demasiado grande: ' + files[i].name);
+                continue;
+            }
+            if (files[i].type && files[i].type.indexOf('image/') !== 0) {
+                avisar('Solo imágenes: ' + files[i].name);
+                continue;
+            }
+            formData.append('files[]', files[i]);
+            validos++;
+        }
+
+        if (validos === 0) {
+            return;
+        }
+
+        var token = opts.csrf || csrfToken();
+        if (token !== '') {
+            formData.append('_csrf_token', token);
+        }
+
+        fetch(opts.url, {
+            method: 'POST',
+            body: formData,
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+            .then(function (r) {
+                if (!r.ok) {
+                    throw new Error('El servidor respondió ' + r.status);
+                }
+                return r.json();
+            })
+            .then(function (resultado) {
+                var activos = resultado && Array.isArray(resultado.data) ? resultado.data : [];
+
+                if (!resultado || resultado.success !== true || activos.length === 0) {
+                    avisar('No se pudo subir: ' + ((resultado && resultado.message) || 'respuesta inesperada'));
+                    return;
+                }
+
+                activos.forEach(function (asset) {
+                    if (opts.editor && opts.editor.AssetManager) {
+                        opts.editor.AssetManager.add({
+                            src: asset.src,
+                            name: asset.name,
+                            type: 'image',
+                            width: asset.width,
+                            height: asset.height
+                        });
+                    }
+                });
+
+                if (typeof opts.onDone === 'function') {
+                    opts.onDone(activos);
+                }
+            })
+            .catch(function (err) {
+                avisar('Error al subir: ' + err.message);
+            });
+    }
+
+    /**
      * Inyecta los ficheros de bloques en orden, uno detrás de otro.
      *
      * En serie y no en paralelo: el orden decide quién gana cuando dos ficheros
@@ -401,6 +519,8 @@ window.EditorKit = (function () {
         PLUGIN_NAMES: PLUGIN_NAMES,
         PLUGINS_OPTS: PLUGINS_OPTS,
         readyPlugins: readyPlugins,
+        csrfToken: csrfToken,
+        uploadAssets: uploadAssets,
         loadBlockScripts: loadBlockScripts,
         canvasContext: canvasContext,
         canvasStyles: canvasStyles,

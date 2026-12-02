@@ -358,6 +358,20 @@ foreach ([
     comprobar("{$nombre} no manda telemetría", str_contains($contenido, 'telemetry: false'));
 }
 
+// ─────────────────────────────────────────────────────────────────────
+echo "\n== 10. Subidas del editor con token CSRF ==\n";
+
+comprobar('el contexto del editor lleva el token CSRF',
+    str_contains($body, "'csrf'      => \\App\\Core\\CSRF::token()"));
+comprobar('EditorKit expone el cargador con token',
+    str_contains($kit, 'function uploadAssets') && str_contains($kit, 'function csrfToken'));
+comprobar('EditorKit añade el token al FormData',
+    str_contains($kit, "formData.append('_csrf_token', token)"));
+comprobar('el constructor del pie usa el cargador con token',
+    str_contains($leer('views/settings/footer-builder.php'), 'kit.uploadAssets('));
+comprobar('el editor de plantillas envía el token en su subida',
+    str_contains($leer('views/templates/edit.php'), "formData.append('_csrf_token'"));
+
 echo "\nResultado: {$total} comprobaciones, {$fallos} fallos\n";
 
 if ($fallos > 0) {

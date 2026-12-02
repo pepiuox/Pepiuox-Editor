@@ -162,6 +162,16 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
             uploadName: 'files',
             autoAdd: true,
             multiple: false,
+            // El gestor de GrapesJS sube por su cuenta, sin token CSRF, y el
+            // servidor lo rechaza. Se usa el cargador compartido de EditorKit, que
+            // compone el FormData con `files[]` y `_csrf_token`.
+            uploadFile: function (evento) {
+                kit.uploadAssets(evento, {
+                    editor: window.gjsEditor,
+                    url: <?= json_encode($uploadUrl ?? '', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>,
+                    onWarning: function (mensaje) { alert(mensaje); }
+                });
+            },
         },
         canvas: {
             styles: kit.CANVAS_STYLES,

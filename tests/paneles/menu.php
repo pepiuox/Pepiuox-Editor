@@ -79,7 +79,7 @@ $renderCon = static function (string $uri) use ($current, $cfg): string {
 echo "== El menú se pinta con sesión de Super Admin ==\n";
 $html = $renderCon('/admin/settings/footer');
 comprobar('el menú produce HTML', strlen($html) > 3000, strlen($html) . ' bytes');
-comprobar('no hay avisos de PHP en la salida', !preg_match('/(Warning|Fatal error|Notice):/', $html));
+comprobar('no hay avisos de PHP en la salida', !preg_match('/(?<![A-Za-z])(Warning|Fatal error|Notice|Deprecated):/', $html));
 
 echo "\n== Accesos a los editores ==\n";
 comprobar('aparece la entrada «Pie de página»', str_contains($html, '>Pie de página<') || (bool) preg_match('/>\s*Pie de página\s*</', $html));
@@ -146,7 +146,7 @@ try {
 }
 
 comprobar('la página completa se renderiza', strlen($htmlBuilder) > 20000, (string) strlen($htmlBuilder));
-comprobar('no hay avisos de PHP', !preg_match('/(Warning|Fatal error|Notice):/', $htmlBuilder));
+comprobar('no hay avisos de PHP', !preg_match('/(?<![A-Za-z])(Warning|Fatal error|Notice|Deprecated):/', $htmlBuilder));
 
 // El fallo que rompía el editor: un cierre de script literal dentro de un
 // comentario JS. Se detecta por desbalance entre aperturas y cierres.

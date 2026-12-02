@@ -131,6 +131,18 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Seguridad
 
+- **Las seis rutas de subida de archivos comprueban CSRF en servidor.** Faltaba en
+  `TemplatesController::uploadAsset` y en `SettingsController::footerUpload`: sus
+  clientes ya enviaban el token, pero el servidor no lo miraba, así que un
+  formulario de otro sitio podía subir archivos con la sesión de un administrador.
+  El constructor del pie usa ahora `EditorKit.uploadAssets`, un cargador compartido
+  que compone el `FormData` con `files[]` y `_csrf_token` y añade los activos al
+  gestor; el token llega en `EDITOR_CANVAS.csrf`. La validación de las subidas se
+  verificó además con tres casos reales contra `AssetUploadService`: un `.png` que
+  en realidad es PHP (**rechazado por `finfo`**), un archivo de 6 MB (rechazado por
+  tamaño) y una extensión fuera de la lista blanca (rechazada). Prueba nueva en
+  `tests/seguridad/check.php` §S-12, que también vigila que **toda** ruta de subida
+  mantenga la comprobación.
 - **Cabeceras de seguridad en toda la aplicación.** `App\Core\SecurityHeaders` envía
   `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy`, `Permissions-Policy` y `Strict-Transport-Security` (solo por
