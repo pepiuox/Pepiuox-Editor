@@ -714,6 +714,19 @@ SESSION_SECURE=true
 # Si se cambia aquí, hay que cambiarlo también en el crontab.
 
 CRON_TOKEN={$cronToken}
+
+# ── Cifrado · RELLENAR SI SE VA A CIFRAR ────────────────────────────
+# Clave de `App\Core\Security` para AES-256-GCM y HMAC-SHA512: 64 caracteres
+# hexadecimales (32 bytes), y ESTABLE. Genera una con:
+#   php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+#
+# Se deja vacía a propósito: el panel arranca sin ella, y solo los servicios
+# que cifran la necesitan. Sin clave, `encrypt()`, `decrypt()`, `hash()` y las
+# firmas lanzan una excepción que lo explica, en lugar de inventarse una clave
+# distinta en cada petición (que produciría datos imposibles de descifrar).
+# Si la cambias después, lo cifrado con la anterior deja de poder leerse.
+
+APP_KEY=
 ENV;
 }
 
