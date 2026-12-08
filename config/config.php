@@ -105,6 +105,20 @@ return [
     // Genera uno con: php -r "echo bin2hex(random_bytes(24)), PHP_EOL;"
     'cron_token' => (string) (env('CRON_TOKEN') ?? ''),
 
+    // Clave de cifrado y de firma de `App\Core\Security` (AES-256-GCM y HMAC).
+    //
+    // Debe ser un secreto **estable** de 64 caracteres hexadecimales (32 bytes),
+    // definido en `01-TOOLS/mysql/.env` como APP_KEY o en el entorno del proceso.
+    // Genera una con: php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+    //
+    // Vacía = no hay clave. Sin ella, `Security::encrypt()`, `decrypt()`, `hash()`
+    // y las firmas lanzan una excepción explicando qué falta, en lugar de
+    // inventarse una clave distinta en cada petición: una clave efímera produce
+    // datos cifrados que ya no se pueden descifrar en la petición siguiente, y
+    // firmas que nunca validan. Los servicios que no cifran nada
+    // (`FileManagerService`, por ejemplo) funcionan igual sin clave.
+    'app_key' => (string) (env('APP_KEY') ?? ''),
+
     // ¿Se ejecuta el PHP guardado en `pages.content_php`?
     //
     // El layout público imprime el resultado de ese bloque justo debajo de

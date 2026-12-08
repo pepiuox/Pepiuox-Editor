@@ -13,13 +13,72 @@ use Throwable;
 class Security
 {
     private Database $db;
-    private string $encryptionKey;
+
+    /**
+     * Clave de cifrado y de firma, o `null` si no hay ninguna configurada.
+     *
+     * Es anulable a propósito. Antes, cuando no se pasaba clave, el
+     * constructor inventaba una con `generateSecureKey()`. El contenedor de
+     * servicios crea una instancia por petición, así que esa clave cambiaba en
+     * cada petición: lo cifrado en una no se podía descifrar en la siguiente, y
+     * toda firma fallaba al verificarse fuera de la petición que la creó. Era un
+     * fallo silencioso —nadie se entera hasta que ya hay datos guardados— y por
+     * eso ahora se falla en voz alta: ver `requireKey()`.
+     */
+    private ?string $encryptionKey;
     private string $cipherMethod = 'aes-256-gcm';
 
     public function __construct(Database $db, ?string $encryptionKey = null)
     {
         $this->db = $db;
-        $this->encryptionKey = $encryptionKey ?? $this->generateSecureKey();
+        $this->encryptionKey = self::normalizeKey($encryptionKey);
+    }
+
+    /**
+     * Valida y normaliza una clave de 32 bytes en hexadecimal.
+     *
+     * @param string|null $key Clave candidata; `null` o vacía significa "sin clave".
+     * @return string|null Clave en minúsculas, o `null` si no se aportó ninguna.
+     * @throws \InvalidArgumentException Si la clave no son 64 caracteres hexadecimales.
+     * @since 1.2.0
+     */
+    private static function normalizeKey(?string $key): ?string
+    {
+        if ($key === null || trim($key) === '') {
+            return null;
+        }
+
+        $key = trim($key);
+
+        if (preg_match('/^[0-9a-fA-F]{64}$/', $key) !== 1) {
+            throw new \InvalidArgumentException(
+                'La clave de cifrado (APP_KEY) debe ser de 64 caracteres hexadecimales (32 bytes). '
+                . 'Genera una con: php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"'
+            );
+        }
+
+        return strtolower($key);
+    }
+
+    /**
+     * Devuelve la clave configurada o explica cómo crearla.
+     *
+     * @return string Clave de 64 caracteres hexadecimales.
+     * @throws \RuntimeException Si no hay clave configurada.
+     * @since 1.2.0
+     */
+    private function requireKey(): string
+    {
+        if ($this->encryptionKey === null) {
+            throw new \RuntimeException(
+                'No hay clave de cifrado configurada. Define APP_KEY en 01-TOOLS/mysql/.env '
+                . 'con una clave ESTABLE de 64 caracteres hexadecimales: '
+                . 'php -r "echo bin2hex(random_bytes(32)), PHP_EOL;" '
+                . 'Sin clave estable, lo cifrado no se puede descifrar en la petición siguiente.'
+            );
+        }
+
+        return $this->encryptionKey;
     }
 
     /**
@@ -31,7 +90,12 @@ class Security
     }
 
     /**
-     * Genera una clave segura para encriptación
+     * Genera una clave segura para encriptación.
+     *
+     * El resultado es lo que se guarda en `APP_KEY`: 64 caracteres hexadecimales.
+     *
+     * @param int $length Longitud en bytes (32 para AES-256).
+     * @return string Clave en hexadecimal.
      */
     public function generateSecureKey(int $length = 32): string
     {
@@ -39,11 +103,16 @@ class Security
     }
 
     /**
-     * Encripta datos con AES-256-GCM
+     * Encripta datos con AES-256-GCM.
+     *
+     * @param string      $data Texto en claro.
+     * @param string|null $key  Clave puntual; si se omite, la del servicio.
+     * @return string IV + etiqueta + cifrado, en base64.
+     * @throws \RuntimeException Si no hay clave configurada.
      */
     public function encrypt(string $data, ?string $key = null): string
     {
-        $key = $key ?? $this->encryptionKey;
+        $key = self::normalizeKey($key) ?? $this->requireKey();
         $iv = random_bytes(12);
         $tag = null;
 
@@ -64,11 +133,16 @@ class Security
     }
 
     /**
-     * Desencripta datos
+     * Desencripta datos.
+     *
+     * @param string      $encryptedData Cadena en base64 devuelta por `encrypt()`.
+     * @param string|null $key           Clave puntual; si se omite, la del servicio.
+     * @return string Texto en claro.
+     * @throws \RuntimeException Si no hay clave configurada.
      */
     public function decrypt(string $encryptedData, ?string $key = null): string
     {
-        $key = $key ?? $this->encryptionKey;
+        $key = self::normalizeKey($key) ?? $this->requireKey();
         $decoded = base64_decode($encryptedData);
 
         // Extraer IV (12 bytes), Tag (16 bytes) y datos encriptados
@@ -93,20 +167,32 @@ class Security
     }
 
     /**
-     * Genera hash seguro con salt
+     * Genera hash con salt y clave del servicio.
+     *
+     * @param string      $data Texto a proteger.
+     * @param string|null $salt Salt en claro; si se omite, se genera uno nuevo.
+     * @return string Salt + hash, en base64.
+     * @throws \RuntimeException Si no hay clave configurada.
      */
     public function hash(string $data, ?string $salt = null): string
     {
+        $key = $this->requireKey();
         $salt = $salt ?? random_bytes(32);
-        $hash = hash_hmac('sha256', $data . $salt, $this->encryptionKey, true);
+        $hash = hash_hmac('sha256', $data . $salt, $key, true);
         return base64_encode($salt . $hash);
     }
 
     /**
-     * Verifica hash
+     * Verifica un hash generado por `hash()`.
+     *
+     * @param string $data       Texto original.
+     * @param string $storedHash Valor devuelto por `hash()`.
+     * @return bool `true` si coincide.
+     * @throws \RuntimeException Si no hay clave configurada.
      */
     public function verifyHash(string $data, string $storedHash): bool
     {
+        $key = $this->requireKey();
         $decoded = base64_decode($storedHash);
         if (strlen($decoded) < 32) {
             return false;
@@ -114,33 +200,40 @@ class Security
         $salt = substr($decoded, 0, 32);
         $hash = substr($decoded, 32);
 
-        $computed = hash_hmac('sha256', $data . $salt, $this->encryptionKey, true);
+        $computed = hash_hmac('sha256', $data . $salt, $key, true);
         return hash_equals($hash, $computed);
     }
 
     /**
-     * Genera firma digital
+     * Genera la firma HMAC-SHA512 de un texto.
+     *
+     * La firma es determinista: depende solo de `$data` y de la clave. Antes se
+     * firmaba un JSON con `time()` y un nonce aleatorio, así que `verifySignature()`
+     * recalculaba otra firma distinta y **nunca** podía validar nada.
+     *
+     * Si hace falta protección contra repetición, la marca de tiempo va dentro de
+     * `$data` y la comprueba quien llama: esta clase no puede adivinarla.
+     *
+     * @param string $data Texto a firmar.
+     * @return string Firma en hexadecimal.
+     * @throws \RuntimeException Si no hay clave configurada.
      */
     public function generateSignature(string $data): string
     {
-        $timestamp = time();
-        $nonce = random_bytes(16);
-        $signatureData = json_encode([
-            'data' => $data,
-            'timestamp' => $timestamp,
-            'nonce' => base64_encode($nonce)
-        ]);
-
-        return hash_hmac('sha512', $signatureData, $this->encryptionKey);
+        return hash_hmac('sha512', $data, $this->requireKey());
     }
 
     /**
-     * Verifica firma digital
+     * Verifica una firma generada por `generateSignature()`.
+     *
+     * @param string $data      Texto firmado.
+     * @param string $signature Firma recibida.
+     * @return bool `true` si es válida.
+     * @throws \RuntimeException Si no hay clave configurada.
      */
     public function verifySignature(string $data, string $signature): bool
     {
-        $expected = $this->generateSignature($data);
-        return hash_equals($expected, $signature);
+        return hash_equals($this->generateSignature($data), $signature);
     }
 
     /**

@@ -12,7 +12,6 @@ use App\Services\{
     AuditService,
     PageService,
     FileService,
-    UserService,
     TemplatesService,
     FileManagerService
 };
@@ -20,6 +19,26 @@ use App\Models\{FileModel, MediaModel};
 
 if (!defined('APP_PATH')) {
     throw new \RuntimeException('[bootstrap] APP_PATH no está definida.');
+}
+
+/**
+ * Configuración de la aplicación, leída una sola vez por proceso.
+ *
+ * `config/config.php` devuelve el array y, al incluirse, carga el `.env`. Se
+ * memoriza para no repetir esa carga en cada llamada.
+ *
+ * @return array<string, mixed> Configuración global.
+ * @since 1.2.0
+ */
+function appConfig(): array
+{
+    static $config = null;
+
+    if ($config === null) {
+        $config = require CONFIG_PATH . '/config.php';
+    }
+
+    return is_array($config) ? $config : [];
 }
 
 /**
@@ -60,10 +79,16 @@ function buildServiceContainer(): array
         $templatesService = new TemplatesService($db, $auditService);
 
         // 7. Security
+        //
+        // `Security::__construct()` exige el `Database` (y opcionalmente la clave
+        // de cifrado). Sin el primer argumento lanzaba ArgumentCountError, el
+        // `try/catch` lo capturaba y `security` quedaba en null en TODAS las
+        // peticiones; y como `FileManagerService` lo exige en su argumento #4, el
+        // gestor de archivos tampoco llegaba a construirse.
         $security = null;
         if (class_exists(Security::class)) {
             try {
-                $security = new Security();
+                $security = new Security($db, (string) (appConfig()['app_key'] ?? ''));
             } catch (\Throwable $e) {
                 error_log('[bootstrap] Security no disponible: ' . $e->getMessage());
             }
@@ -117,13 +142,11 @@ function buildServiceContainer(): array
             }
         }
 
-        if (class_exists(UserService::class)) {
-            try {
-                $userService = new UserService($db);
-            } catch (\Throwable $e) {
-                error_log('[bootstrap] UserService no disponible: ' . $e->getMessage());
-            }
-        }
+        // `UserService` no existía como clase: `class_exists()` devolvía false,
+        // el bloque no se ejecutaba y el servicio quedaba en null sin dejar
+        // rastro, en cada petición. `UsersController` no tiene constructor y
+        // trabaja con el modelo `User`, así que la dependencia era fantasma y se
+        // retira en vez de inventarle una clase.
 
         // 10. Registrar singletons estáticos
         if (method_exists(CacheService::class, 'setInstance')) {
@@ -146,7 +169,6 @@ function buildServiceContainer(): array
             'mediaModel'        => $mediaModel ?? null,
             'pageService'       => $pageService,
             'fileService'       => $fileService,
-            'userService'       => $userService,
         ];
 
         return $services;
@@ -188,9 +210,10 @@ function registerDependencies(Router $router, array $services): void
             },
 
             App\Controllers\UsersController::class => function() use ($services) {
-                return new App\Controllers\UsersController(
-                    $services['userService'] ?? null
-                );
+                // Sin argumentos: la clase no declara constructor y trabaja con
+                // el modelo `User`. Antes se le pasaba un `userService` que no
+                // existía (siempre null) y que el constructor ignoraba.
+                return new App\Controllers\UsersController();
             },
                     
             // ═══ MENÚS ═══
@@ -355,7 +378,12 @@ function createFallbackFileManager(array $services): ?FileManagerService
         // Intentar crear modelos básicos
         $fileModel  = class_exists(FileModel::class)  ? new FileModel($services['db'])  : null;
         $mediaModel = class_exists(MediaModel::class) ? new MediaModel($services['db']) : null;
-        $security   = class_exists(Security::class)   ? new Security()                  : null;
+
+        // `Security` exige el `Database`: sin él lanzaba ArgumentCountError y
+        // este camino de emergencia devolvía siempre null.
+        $security = class_exists(Security::class)
+            ? new Security($services['db'], (string) (appConfig()['app_key'] ?? ''))
+            : null;
 
         if ($fileModel && $mediaModel && $security) {
             return new FileManagerService(
