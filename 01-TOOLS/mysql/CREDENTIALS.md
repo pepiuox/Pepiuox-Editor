@@ -1,90 +1,130 @@
 # Credenciales de MySQL
 
+Este archivo cuenta **cómo está montado el acceso a la base y cómo rotarlo**. No contiene ninguna
+contraseña: las credenciales viven en `01-TOOLS/mysql/.env`, que git ignora.
+
+> Última revisión: **2026-12-08**. La versión anterior describía un estado que ya no era cierto
+> (decía que la aplicación usaba `web_editor_app` cuando en realidad estaba conectada como
+> superusuario, y que la contraseña de `root` funcionaba). Lo que sigue está comprobado en esta
+> máquina, no copiado.
+
 ## Dónde viven
 
-En `01-TOOLS/mysql/.env`, que git ignora. Nunca en `config/database.php`, que sí se confirma.
+En `01-TOOLS/mysql/.env`, **nunca** en `config/database.php`, que sí se confirma en git.
 
-## Hay dos usuarios, y no son el mismo
+## Las cuentas, y qué es cada una
 
-| Usuario | Para qué | Permisos |
-|---------|----------|----------|
-| `web_editor_app` | **El que usa la aplicación**: es el valor de `DB_USER`. | `SELECT, INSERT, UPDATE, DELETE` sobre `web_editor_db.*`. Nada más. |
-| `pepiuox` | Tu cuenta de administración de MySQL: cliente de consola, importar volcados, correr migraciones. La aplicación **ya no la usa**. | `ALL PRIVILEGES ON *.* WITH GRANT OPTION`. Es un superusuario: no la pongas en `DB_USER`. |
+| Cuenta | Hosts | Para qué | Privilegios | La usa |
+|--------|-------|----------|-------------|--------|
+| `web_editor_app` | `localhost`, `127.0.0.1` | **La aplicación**: es el valor de `DB_USER`. | `SELECT, INSERT, UPDATE, DELETE` sobre `editor_pepiuox`.* | El panel y la web pública |
+| `pepiuox` | `%` | Administración de MySQL: consola, importar volcados, migraciones y el constructor del paquete. | **`ALL PRIVILEGES ON *.*` con `GRANT OPTION`** | Nadie en la aplicación |
+| `root` | `localhost`, `127.0.0.1`, `::1`, equipo | Cuenta del **servidor**, no del proyecto: sirve a todas las bases de la máquina. | Superusuario | phpMyAdmin, herramientas del sistema |
 
-`web_editor_app` existe en dos hosts, `@localhost` y `@127.0.0.1`, con la misma contraseña. Son dos
-filas distintas del mismo usuario, para que no dependa de cómo el servidor resuelva los nombres.
+### Por qué la aplicación no usa `pepiuox`
 
-## Cómo obtenerlas
+Porque un superusuario conectado desde el panel web convierte cualquier fallo de validación en un
+`DROP DATABASE`. La aplicación solo necesita leer y escribir filas: nunca crea ni altera esquema.
+Las migraciones las corre una persona con la cuenta de administración, a mano.
 
-1. Crea la base de datos.
-2. Copia la plantilla: `cp 01-TOOLS/mysql/.env.example 01-TOOLS/mysql/.env`.
-3. Rellena `DB_NAME`, `DB_USER` y `DB_PASSWORD` con el usuario de la aplicación.
+Consecuencia práctica, y está en el código: **la cuenta de la aplicación no tiene `SHOW VIEW` a
+propósito**. `BackupService` lo explica en su comentario y trabaja sin ella, copiando solo tablas
+base y avisando de las vistas que omite. Si alguien "da permisos de más para que la copia funcione",
+está rompiendo esta decisión.
 
-El usuario de la aplicación necesita exactamente `SELECT, INSERT, UPDATE, DELETE` sobre la base de
-datos del proyecto. No le des `CREATE`, `DROP`, `ALTER`, `GRANT` ni permisos sobre `mysql.*`: las
-migraciones las corres tú con tu cuenta de administración.
+### `pepiuox` es un superusuario alcanzable por red
+
+`ALL PRIVILEGES … WITH GRANT OPTION` sobre `*.*` y con host `%` (cualquier origen). Es cómodo para
+trabajar y es la superficie más grande de esta instalación: quien obtenga esa contraseña puede crear
+usuarios y leer todas las bases de la máquina. Si esta máquina deja de ser solo de desarrollo, esa
+cuenta debería pasar a un host concreto (`localhost`) y perder el `GRANT OPTION`.
+
+## Cómo crear la cuenta de la aplicación
 
 ```sql
 CREATE USER 'web_editor_app'@'localhost' IDENTIFIED BY 'una-contraseña-larga-y-aleatoria';
-GRANT SELECT, INSERT, UPDATE, DELETE ON `web_editor_db`.* TO 'web_editor_app'@'localhost';
+CREATE USER 'web_editor_app'@'127.0.0.1' IDENTIFIED BY 'una-contraseña-larga-y-aleatoria';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `editor_pepiuox`.* TO 'web_editor_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `editor_pepiuox`.* TO 'web_editor_app'@'127.0.0.1';
+FLUSH PRIVILEGES;
 ```
 
-## Cómo rotarlas
+Los dos hosts son dos filas distintas del mismo usuario, para que no dependa de cómo el servidor
+resuelva los nombres. La contraseña se genera **sin comillas, `=`, `#` ni espacios**: son los
+caracteres que rompen un `.env` y una consola.
 
-La contraseña del usuario de la aplicación se rotó el 2026-10-17. La anterior estuvo confirmada en
-el historial de git; sacarla del archivo no la borra del historial, así que se cambió de verdad en el
-servidor. Git conserva el commit antiguo, pero esa contraseña ya no abre nada. No la reutilices en
-ningún sitio.
+Después, `DB_USER=web_editor_app` y `DB_PASSWORD=<la nueva>` en el `.env`.
 
-Para rotar la de `web_editor_app`:
+### Comprobar que de verdad es mínima
 
-1. Genera una contraseña larga y aleatoria **sin comillas, `=`, `#` ni espacios**: son los caracteres
-   que rompen un `.env` o una consola.
-2. Cámbiala en MySQL y refresca los privilegios:
+Un usuario "con permisos mínimos" que puede hacer DDL no tiene permisos mínimos. Se comprueba así
+desde PHP, y las cinco tienen que fallar:
+
+```php
+$app->exec('CREATE TABLE `__prueba` (`id` int)');   // Access denied
+$app->exec('DROP TABLE IF EXISTS `__prueba`');      // Access denied
+$app->exec('ALTER TABLE `users` ADD COLUMN `x` int'); // Access denied
+$app->exec('CREATE DATABASE `__prueba`');           // Access denied
+$app->exec("GRANT SELECT ON `editor_pepiuox`.* TO 'web_editor_app'@'127.0.0.1'"); // Access denied
+```
+
+Comprobado el 2026-12-08 con la cuenta nueva: las cinco denegadas, y a la vez conecta, lee,
+`SHOW FULL TABLES` responde y el panel entra con un login real.
+
+## Cómo rotar la contraseña de la aplicación
+
+1. Genera una contraseña larga y aleatoria sin `'`, `"`, `\`, `=`, `#` ni espacios.
+2. Cámbiala en las dos filas:
    ```sql
-   ALTER USER 'web_editor_app'@'localhost' IDENTIFIED BY 'una-contraseña-nueva-y-larga';
-   ALTER USER 'web_editor_app'@'127.0.0.1' IDENTIFIED BY 'una-contraseña-nueva-y-larga';
+   ALTER USER 'web_editor_app'@'localhost'   IDENTIFIED BY 'la-nueva';
+   ALTER USER 'web_editor_app'@'127.0.0.1'   IDENTIFIED BY 'la-nueva';
    FLUSH PRIVILEGES;
    ```
 3. Actualiza `DB_PASSWORD` en `01-TOOLS/mysql/.env`.
 4. Prueba en un **proceso nuevo**: `php 01-TOOLS/mysql/test_connection.php`. Comprobar la rotación
    dentro del mismo proceso da un falso negativo: `require_once` impide recargar `config/env.php` y
-   el proceso seguiría usando la contraseña vieja que ya tenía cacheada.
-5. Si hay procesos PHP de larga vida (un worker en cola, un daemon), reinícialos. Apache con
-   `mod_php` y PHP-FPM leen la configuración en cada petición y no lo necesitan.
+   el proceso sigue usando la contraseña vieja que ya tenía cacheada.
+5. No hace falta reiniciar nada: Apache con `mod_php` y PHP-FPM leen la configuración en cada
+   petición. Solo tendrías que reiniciar procesos PHP de larga vida (un worker de cola, un daemon).
 
-## La cuenta `root`
+La contraseña vive también en `01-TOOLS/mysql/.env`, así que no la pegues en este archivo.
 
-Es la cuenta de administración del **servidor**, no del proyecto: sirve a las 13 bases que hay en
-esta máquina, no solo a `web_editor_db`.
+## La cuenta `root`: lo que hay medido
 
-Su contraseña vive en `01-TOOLS/mysql/.env`, en `DB_ROOT_PASSWORD` (con `DB_ROOT_USER` al lado).
-**Nunca en este archivo**, que sí se confirma en git.
+Lo que se comprobó el 2026-12-08 en esta máquina:
 
-Se rotó el 2026-10-17. Antes era `root`, la primera contraseña que prueba cualquiera. El hash viejo
-(`*81F5E21E…`) sigue en el historial de git, pero ya no abre nada. La rotación cubrió las cuatro
-cuentas que existían: `root@localhost`, `root@127.0.0.1`, `root@::1` y `root@<nombre-del-equipo>`.
+- `mysql -u root` **sin contraseña** → `Access denied for user 'root'@'localhost' (using password: NO)`.
+- `mysql -u root` **con la contraseña de `DB_ROOT_PASSWORD`** → `Access denied … (using password: YES)`.
+  Es decir: el valor que guarda el `.env` no abre la cuenta.
+- Desde PHP, PDO no puede usarla: el servidor pide **`auth_gssapi_client`**, un método de
+  autenticación de Windows que el driver `mysqlnd` no implementa
+  (`SQLSTATE[HY000] [2054] The server requested authentication method unknown to the client`).
+- El cliente de consola tampoco conecta bajo el sandbox de esta sesión, por un fallo de credenciales
+  de Schannel (`SEC_E_NO_CREDENTIALS`), que es del entorno y no de la base.
 
-Qué la usa, y qué hay que tocar al rotarla:
+**Consecuencia:** ninguna herramienta PHP puede usar `root` aquí. Cuando hace falta una cuenta con
+poderes (por ejemplo `01-TOOLS/despliegue/build-backup.php`, que crea y borra bases aisladas), se
+apunta `DB_ROOT_USER` a `pepiuox` —que sí tiene contraseña y `ALL PRIVILEGES`— se ejecuta, y se
+devuelve a `root` al terminar.
 
-- **phpMyAdmin** (`C:\ZampGUI\www\pma\config.inc.php`, con `auth_type = config`) guarda esta misma
-  contraseña en su configuración. Al rotarla hay que actualizar también esa línea, o phpMyAdmin deja
-  de entrar. Es el único consumidor vivo que se encontró.
-- **Disparadores y rutinas.** Cuatro disparadores y cinco rutinas de `web_editor_db` tienen
-  `definer=root@localhost`. El `definer` guarda el nombre, no la contraseña: mientras la cuenta
-  exista, rotar la contraseña no los afecta.
-- **Dos páginas de prueba** en `C:\ZampGUI\apache\htdocs` (`dbtest.php` y `test.php`) llevan
-  `root`/`root` escrito y **son alcanzables por web**. Desde la rotación devuelven un error de acceso
-  con la traza a la vista. No se les puso la contraseña nueva a propósito: sería dejar la credencial
-  del superusuario en un archivo que sirve Apache. Sobran: deuda 13.
+**Recomendación:** o se le pone a `root` una contraseña fuerte de verdad y se anota en
+`DB_ROOT_PASSWORD`, o se asume que `root` solo entra por autenticación de Windows y entonces
+`DB_ROOT_PASSWORD` debería desaparecer del `.env` en lugar de quedarse ahí como un valor que no abre
+nada y confunde. Una cuenta `root` sin contraseña utilizable por local no es aceptable en un servidor
+que no sea de desarrollo.
 
-Para rotarla, las cuatro cuentas a la vez:
+## Qué cuenta usa cada herramienta
 
-```sql
-ALTER USER 'root'@'localhost'   IDENTIFIED BY 'nueva-contraseña-larga-y-aleatoria';
-ALTER USER 'root'@'127.0.0.1'   IDENTIFIED BY 'nueva-contraseña-larga-y-aleatoria';
-ALTER USER 'root'@'::1'         IDENTIFIED BY 'nueva-contraseña-larga-y-aleatoria';
-ALTER USER 'root'@'nombre-equipo' IDENTIFIED BY 'nueva-contraseña-larga-y-aleatoria';
-```
+| Herramienta | Cuenta |
+|---|---|
+| Panel, web pública, copias de seguridad del panel | `DB_USER` (`web_editor_app`) |
+| `01-TOOLS/despliegue/build-backup.php` | `DB_ROOT_USER`, que hoy hay que apuntar a `pepiuox` |
+| `01-TOOLS/mantenimiento/rotate-passwords.php` | `DB_USER` (escribe contraseñas de usuarios del panel, no de MySQL) |
+| `db/migrations/apply.php` | la que se le pase; para migrar, la de administración |
+| phpMyAdmin (`C:\ZampGUI\www\pma\config.inc.php`) | `root`, y si se rota hay que tocar también esa línea |
 
-Y actualizar `DB_ROOT_PASSWORD` en el `.env` **y** phpMyAdmin, o te quedas fuera de los dos.
+## Deuda conocida
+
+- `pepiuox` conserva `GRANT OPTION` y host `%` (ver arriba).
+- `C:\ZampGUI\apache\htdocs\dbtest.php` y `test.php` tienen `root`/`root` escrito y los sirve
+  Apache (deuda 13 de la constitución). Siguen ahí.
+- `DB_ROOT_PASSWORD` no abre `root` en esta máquina: o se corrige, o se quita.

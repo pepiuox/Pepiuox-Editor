@@ -175,6 +175,15 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Seguridad
 
+- **La aplicación vuelve a conectarse como `web_editor_app`, no como superusuario.** El `.env` de
+  esta máquina apuntaba `DB_USER` a `pepiuox`, que tiene `ALL PRIVILEGES ON *.* WITH GRANT OPTION`:
+  cualquier fallo de validación en el panel podía convertirse en un `DROP DATABASE`. La cuenta de
+  aplicación quedó creada en `localhost` y `127.0.0.1` con **solo** `SELECT, INSERT, UPDATE, DELETE`
+  sobre `editor_pepiuox`. Comprobado: conecta, lee, `SHOW FULL TABLES` responde, el panel entra con un
+  login real y las cinco operaciones de DDL y `GRANT` se rechazan. `01-TOOLS/mysql/CREDENTIALS.md`
+  pasa a describir el estado real —tres cuentas con su alcance, que `DB_ROOT_PASSWORD` no abre `root`
+  en esta máquina y que PDO no puede autenticarse como `root` porque el servidor pide
+  `auth_gssapi_client`— en lugar del estado anterior, que ya no era cierto.
 - **La CSP pasa a nonces: `script-src` ya no admite `'unsafe-inline'`.** Cada
   petición genera un nonce de 16 bytes y lo lleva la cabecera; los **31 bloques
   `<script>` en línea de las vistas** y los que emiten `AnalyticsProvidersService`
