@@ -38,6 +38,28 @@ trabajar y es la superficie más grande de esta instalación: quien obtenga esa 
 usuarios y leer todas las bases de la máquina. Si esta máquina deja de ser solo de desarrollo, esa
 cuenta debería pasar a un host concreto (`localhost`) y perder el `GRANT OPTION`.
 
+## En hosting compartido (Hostinger, cPanel, Plesk)
+
+Todo lo anterior describe **esta máquina de desarrollo**. En un alquiler
+compartido el reparto es distinto y más sencillo:
+
+- **Una base y un usuario.** Se crean desde el panel del hosting. El nombre de
+  la base y el del usuario llevan prefijo del proveedor (`u123456789_pepiuox`).
+- **Ese usuario tiene todos los permisos sobre su propia base.** No es un
+  superusuario: no ve las bases de nadie más ni el esquema del sistema. Por eso
+  aquí **no se crea un segundo usuario ni se recortan permisos**: el alcance ya
+  lo limita el proveedor, y sin esos permisos no podría importar el volcado.
+- **No existe `root`.** `DB_ROOT_USER` y `DB_ROOT_PASSWORD` se quedan vacías. La
+  aplicación nunca las usa.
+- **Las migraciones las corre ese mismo usuario**, que sí puede crear y alterar
+  tablas dentro de su base: `php db/migrations/apply.php`.
+- **Colación:** el esquema usa `utf8mb4_uca1400_ai_ci`, de MariaDB 11+. Si el
+  hosting solo da MySQL 8, hay que cambiarla por `utf8mb4_unicode_ci` en
+  `db/install/initial_database.sql` antes de importar.
+
+En resumen: en hosting, `DB_USER` y `DB_PASSWORD` son **el único par de
+credenciales de base** que existe, y es el correcto.
+
 ## Cómo crear la cuenta de la aplicación
 
 ```sql
@@ -102,9 +124,14 @@ Lo que se comprobó el 2026-12-08 en esta máquina:
   de Schannel (`SEC_E_NO_CREDENTIALS`), que es del entorno y no de la base.
 
 **Consecuencia:** ninguna herramienta PHP puede usar `root` aquí. Cuando hace falta una cuenta con
-poderes (por ejemplo `01-TOOLS/despliegue/build-backup.php`, que crea y borra bases aisladas), se
-apunta `DB_ROOT_USER` a `pepiuox` —que sí tiene contraseña y `ALL PRIVILEGES`— se ejecuta, y se
-devuelve a `root` al terminar.
+poderes —por ejemplo `01-TOOLS/despliegue/build-backup.php`, que crea y borra bases aisladas— se
+apunta `DB_ROOT_USER=pepiuox` con **la contraseña de `pepiuox`**, se ejecuta y se devuelve a `root`
+al terminar.
+
+Ojo con esto: desde que la aplicación usa `web_editor_app`, **`DB_PASSWORD` ya no es la contraseña de
+`pepiuox`**. Si se apunta `DB_ROOT_USER=pepiuox` copiando `DB_PASSWORD` como se hacía antes, el
+constructor falla con `Access denied … to database 'pepiuox_build_…'` y deja el paquete sin SQL.
+Las dos contraseñas son distintas y viven en sitios distintos.
 
 **Recomendación:** o se le pone a `root` una contraseña fuerte de verdad y se anota en
 `DB_ROOT_PASSWORD`, o se asume que `root` solo entra por autenticación de Windows y entonces

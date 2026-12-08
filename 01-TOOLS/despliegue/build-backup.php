@@ -676,8 +676,16 @@ function construirEnv(string $dominio, string $cronToken): string
 
 # ── Base de datos · RELLENAR ────────────────────────────────────────
 # Los datos los da el panel del hosting al crear la base y el usuario.
-# El usuario debe tener SOLO SELECT, INSERT, UPDATE, DELETE sobre esta base:
-# la aplicación nunca modifica el esquema, así que no necesita más.
+#
+# Alquiler compartido (Hostinger, cPanel, Plesk): el panel crea UNA base y UN
+# usuario, y ese usuario ya tiene todos los permisos sobre su propia base. Es
+# lo normal y es lo que va aquí: DB_USER y DB_PASSWORD. No hay que crear un
+# segundo usuario ni recortar permisos; el proveedor ya limita el alcance a esa
+# base.
+#
+# Servidor propio: si quieres separar la cuenta web de la de administración, la
+# de la aplicación puede quedarse con SELECT, INSERT, UPDATE, DELETE después de
+# importar. La aplicación nunca modifica el esquema.
 
 DB_DRIVER=mysql
 DB_HOST=localhost
@@ -1748,7 +1756,30 @@ El document root de `{$host}` debe apuntar a **`public/`**.
 
 ## 3. Base de datos
 
-Crea la base **vacía** y un usuario para la aplicación:
+Hay dos escenarios. Elige el que sea tuyo; **el paquete es el mismo**.
+
+### A. Alquiler compartido (Hostinger, cPanel, Plesk) — lo más habitual
+
+No ejecutes SQL. En el panel del hosting:
+
+1. Crea una base de datos. Te dará un nombre con prefijo, del tipo
+   `u123456789_pepiuox`.
+2. Crea un usuario de base de datos y **apúntalo a esa base**. El panel le da
+   todos los permisos sobre ella, y así debe quedarse: no hay que recortar nada
+   ni crear un segundo usuario.
+3. Anota las tres cosas: nombre de la base, usuario y contraseña. Van al `.env`
+   del paso 5.
+
+Ese mismo usuario sirve para importar el volcado del paso 4. `DB_ROOT_USER` y
+`DB_ROOT_PASSWORD` **se quedan vacías**: en hosting compartido no existe una
+cuenta de administración de MySQL y la aplicación no la necesita.
+
+> **Colación.** El esquema usa `utf8mb4_uca1400_ai_ci`, que es de MariaDB 11+.
+> Si el hosting solo ofrece MySQL 8, el `CREATE TABLE` fallará en la colación:
+> hay que sustituirla en `db/install/initial_database.sql` por
+> `utf8mb4_unicode_ci` antes de importar. Es el único cambio necesario.
+
+### B. Servidor propio o VPS
 
 ```sql
 CREATE DATABASE pepiuox_net CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
@@ -1801,6 +1832,12 @@ DB_PASSWORD=<la contraseña que pusiste en el paso 3>
 
 Nada más es obligatorio. `APP_URL` ya vale `{$dominio}`, `APP_DEBUG=false` y
 `SESSION_SECURE=true`. `CRON_TOKEN` ya viene generado.
+
+`DB_ROOT_USER` y `DB_ROOT_PASSWORD` se quedan **vacías** salvo que tengas una
+cuenta de administración de MySQL en ese servidor (VPS propio). En hosting
+compartido no existe y no hace falta: la aplicación solo usa `DB_USER`.
+`APP_KEY` también puede quedarse vacía; solo la necesitas si vas a cifrar datos
+(el panel arranca sin ella y avisa si algo intenta usarla).
 
 > Si editas `CRON_TOKEN`, cámbialo también en el crontab del paso 7.
 
