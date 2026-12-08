@@ -29,6 +29,7 @@ $pageTitle    = 'Versiones: ' . $templateName;
         Todavía no hay versiones guardadas. Usa «Guardar versión» en el editor antes de cambiar el contenido.
       </p>
     <?php else: ?>
+      <div class="table-responsive">
       <table class="table">
         <thead>
           <tr>
@@ -74,6 +75,7 @@ $pageTitle    = 'Versiones: ' . $templateName;
         <?php endforeach; ?>
         </tbody>
       </table>
+      </div>
     <?php endif; ?>
   </div>
 </div>

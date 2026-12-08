@@ -34,6 +34,7 @@
       <?= \App\Core\CSRF::field() ?>
       <input type="hidden" name="lang" value="<?= e($lang) ?>">
       <input type="hidden" name="group" value="<?= e($group) ?>">
+      <div class="table-responsive">
       <table class="table">
         <thead><tr><th style="width:30%">Key</th><th>Valor</th></tr></thead>
         <tbody>
@@ -45,6 +46,7 @@
         <?php endforeach; ?>
         </tbody>
       </table>
+      </div>
       <button class="btn btn-primary"><i class="bi bi-check"></i> <?= t('save') ?></button>
     </form>
 

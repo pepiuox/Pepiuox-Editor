@@ -7,6 +7,7 @@
     <?php endif; ?>
   </div>
   <div class="card-body p-0">
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>ID</th><th>Nombre</th><th>Sistema</th><th>Activo</th><th>Por defecto</th><th></th></tr></thead>
       <tbody>
@@ -25,5 +26,6 @@
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>

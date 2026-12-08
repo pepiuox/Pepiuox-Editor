@@ -16,6 +16,7 @@
       <div class="card">
         <div class="card-header"><h3><i class="bi bi-clock-history"></i> Páginas recientes</h3></div>
         <div class="card-body p-0">
+          <div class="table-responsive">
           <table class="table">
             <thead><tr><th>Título</th><th>Autor</th><th>Estado</th><th>Actualizada</th></tr></thead>
             <tbody>
@@ -29,6 +30,7 @@
             <?php endforeach; ?>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>

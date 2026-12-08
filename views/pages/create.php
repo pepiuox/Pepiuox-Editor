@@ -57,7 +57,7 @@
         </div>
       </div>
       <hr>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 flex-wrap">
         <button class="btn btn-primary" type="submit"><i class="bi bi-check"></i> Crear y editar</button>
         <a class="btn btn-ghost" href="<?= url('admin/pages') ?>">Cancelar</a>
       </div>

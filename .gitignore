@@ -127,3 +127,10 @@ AGENTS.md
 
 # Paquete de instalación generado: se reconstruye, no se versiona.
 pepiuox-editor-clean.zip
+
+# Perfil temporal del navegador que se usa para medir el panel en anchos de
+# móvil y tablet (tests/paneles/vista.php + storage/preview). Edge deja dentro
+# una carpeta de componentes con permisos propios que a veces sobrevive al
+# proceso; se puede borrar a mano cuando Edge esté cerrado.
+.edge-cdp/
+.edge-profile/

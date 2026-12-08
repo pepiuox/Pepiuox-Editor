@@ -97,6 +97,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
     <div class="card">
       <div class="card-header"><h3><i class="bi bi-trophy"></i> Top páginas</h3></div>
       <div class="card-body p-0">
+        <div class="table-responsive">
         <table class="table">
           <thead><tr><th>#</th><th>Página</th><th>Visitas</th><th>Únicos</th></tr></thead>
           <tbody>
@@ -110,6 +111,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
           <?php endforeach; ?>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   </div>
@@ -118,6 +120,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
     <div class="card">
       <div class="card-header"><h3><i class="bi bi-exclamation-triangle text-danger"></i> IPs sospechosas</h3></div>
       <div class="card-body p-0">
+        <div class="table-responsive">
         <table class="table">
           <thead><tr><th>IP</th><th>Intentos</th><th>Último</th><th></th></tr></thead>
           <tbody>
@@ -134,6 +137,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
           <?php endif; ?>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   </div>
@@ -144,6 +148,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
     <div class="card">
       <div class="card-header"><h3><i class="bi bi-people-fill"></i> Usuarios más activos</h3></div>
       <div class="card-body p-0">
+        <div class="table-responsive">
         <table class="table">
           <thead><tr><th>Usuario</th><th>Rol</th><th>Días activos</th><th>Total logins</th><th>Último login</th></tr></thead>
           <tbody>
@@ -158,6 +163,7 @@ $fmtNum = fn($n) => number_format((int)$n, 0, ',', '.');
           <?php endforeach; ?>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   </div>

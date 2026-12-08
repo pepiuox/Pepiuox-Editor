@@ -393,11 +393,14 @@ $currentLangData = current(array_filter($langs, fn($l) => $l['code'] === $curren
     right: -1rem;
   }
 
-  .btn-ghost span {
+  /* Solo los botones DE LA TOPBAR se quedan en icono. Antes la regla
+     apuntaba a cualquier `.btn-ghost span` del documento, así que las
+     etiquetas de los botones del contenido desaparecían en tablet. */
+  .topbar .btn-ghost > span:not(.lang-flag) {
     display: none !important;
   }
 
-  .btn-ghost {
+  .topbar .btn-ghost {
     padding: 0.35rem 0.5rem;
   }
 }

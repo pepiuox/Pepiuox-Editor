@@ -68,6 +68,7 @@ $newRefresh = \App\Core\Session::get('new_api_refresh');
       <div class="form-group full-width"><button class="btn btn-primary"><i class="bi bi-plus"></i> Generate token</button></div>
     </form>
 
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>Token</th><th>Type</th><th>Expires</th><th>Revoked</th><th>Created</th><th></th></tr></thead>
       <tbody>
@@ -83,6 +84,7 @@ $newRefresh = \App\Core\Session::get('new_api_refresh');
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
 
     <hr>
     <h4><i class="bi bi-code-slash"></i> Usage example</h4>

@@ -34,6 +34,7 @@
 
     <hr>
     <h4>Comparticiones activas</h4>
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>Usuario</th><th>Nivel</th><th>Expira</th><th>Creado</th></tr></thead>
       <tbody>
@@ -47,5 +48,6 @@
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>

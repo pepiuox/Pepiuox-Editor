@@ -17,7 +17,7 @@ $pages = $pages ?? [];
         <i class="bi bi-file-earmark-text text-primary"></i> 
         <?= e($page['title'] ?? 'Editar página') ?>
     </h2>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-ghost" href="<?= url('admin/pages') ?>">
             <i class="bi bi-arrow-left"></i> Volver
         </a>
@@ -176,7 +176,7 @@ $pages = $pages ?? [];
                     
                     <hr class="my-4">
                     
-                    <div class="d-flex justify-content-end gap-2">
+                    <div class="d-flex justify-content-end gap-2 flex-wrap">
                         <a class="btn btn-ghost" href="<?= url('admin/pages') ?>">Cancelar</a>
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-check-circle"></i> Guardar cambios

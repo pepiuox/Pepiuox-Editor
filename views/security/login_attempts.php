@@ -15,6 +15,7 @@ $totalPages = (int)ceil($total / $perPage);
 <div class="card mb-4">
   <div class="card-header"><h3><i class="bi bi-exclamation-triangle text-danger"></i> IPs con múltiples fallos (últimos 7 días)</h3></div>
   <div class="card-body p-0">
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>IP</th><th>Intentos</th><th>Último intento</th><th>Acciones</th></tr></thead>
       <tbody>
@@ -36,6 +37,7 @@ $totalPages = (int)ceil($total / $perPage);
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>
 <?php endif; ?>
@@ -47,6 +49,7 @@ $totalPages = (int)ceil($total / $perPage);
     <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#blockIpModal"><i class="bi bi-plus"></i> Bloquear IP</button>
   </div>
   <div class="card-body p-0">
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>IP</th><th>Motivo</th><th>Bloqueada hasta</th><th>Creada</th><th></th></tr></thead>
       <tbody>
@@ -69,6 +72,7 @@ $totalPages = (int)ceil($total / $perPage);
       <?php endif; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>
 

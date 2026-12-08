@@ -5,6 +5,7 @@
     <a class="btn btn-ghost btn-sm" href="<?= url("admin/pages/{$page['id']}/edit") ?>"><i class="bi bi-arrow-left"></i> Volver</a>
   </div>
   <div class="card-body p-0">
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>#</th><th>Título</th><th>Autor</th><th>Nota</th><th>Fecha</th><th></th></tr></thead>
       <tbody>
@@ -23,5 +24,6 @@
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>

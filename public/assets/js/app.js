@@ -6,29 +6,44 @@ document.addEventListener('DOMContentLoaded', () => {
   const body = document.body;
 
   // ═══ TOGGLE SIDEBAR ═══
-  function toggleSidebar() {
-    const isMobile = window.innerWidth <= 768;
-    
-    if (isMobile) {
-      // En móvil: mostrar/ocultar con overlay
-      sidebar.classList.toggle('active');
-      overlay.classList.toggle('active');
-      body.classList.toggle('sidebar-open');
-    } else {
-      // En desktop: colapsar completamente
-      sidebar.classList.toggle('collapsed');
-      body.classList.toggle('sidebar-collapsed');
-      
-      // Guardar estado en localStorage
-      const isCollapsed = sidebar.classList.contains('collapsed');
-      localStorage.setItem('sidebarCollapsed', isCollapsed);
-    }
+  // Ancho máximo de "pantalla estrecha". Debe coincidir con el media query
+  // `(max-width: 991.98px)` de maker.css: es quien oculta el sidebar con
+  // translateX(-100%) y anula el margen de `.main`.
+  //
+  // Estaba en 768 px y de ahí venía el fallo de tablet: entre 769 y 991 px el
+  // sidebar se ocultaba por CSS, pero este código tomaba la rama de escritorio
+  // y colapsaba el menú a 70 px, dejando 280 px de hueco y el contenido
+  // comprimido. Con 991 las dos ramas coinciden con la hoja de estilos.
+  const MOBILE_MAX = 991;
+  const isMobile = () => window.innerWidth <= MOBILE_MAX;
+
+  function openSidebar() {
+    sidebar.classList.add('active');
+    overlay.classList.add('active');
+    body.classList.add('sidebar-open');
+    // Bloquea el desplazamiento del fondo mientras el cajón está abierto.
+    body.style.overflow = 'hidden';
   }
 
   function closeSidebar() {
     sidebar.classList.remove('active');
     overlay.classList.remove('active');
     body.classList.remove('sidebar-open');
+    body.style.overflow = '';
+  }
+
+  function toggleSidebar() {
+    if (isMobile()) {
+      if (sidebar.classList.contains('active')) closeSidebar();
+      else openSidebar();
+      return;
+    }
+
+    // Escritorio: plegado a columna de iconos (70 px).
+    sidebar.classList.toggle('collapsed');
+    body.classList.toggle('sidebar-collapsed');
+
+    localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
   }
 
   // Event listeners
@@ -36,15 +51,32 @@ document.addEventListener('DOMContentLoaded', () => {
   if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
   if (overlay) overlay.addEventListener('click', closeSidebar);
 
-  // Cerrar sidebar en móvil al hacer clic en un enlace
-  if (window.innerWidth <= 768) {
-    sidebar.querySelectorAll('.nav-link:not(.nav-toggle)').forEach(link => {
-      link.addEventListener('click', closeSidebar);
-    });
-  }
+  // Escape cierra el cajón en pantalla estrecha.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isMobile() && sidebar.classList.contains('active')) {
+      closeSidebar();
+    }
+  });
 
-  // ═══ RESTAURAR ESTADO DEL SIDEBAR (Desktop) ═══
-  if (window.innerWidth > 768) {
+  // Al pasar a escritorio, el cajón debe cerrarse: si no, el overlay se
+  // queda tapando el contenido.
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!isMobile()) closeSidebar();
+    }, 150);
+  });
+
+  // Cerrar sidebar en pantalla estrecha al pulsar un enlace del menú.
+  sidebar.querySelectorAll('.nav-link:not(.nav-toggle)').forEach(link => {
+    link.addEventListener('click', () => {
+      if (isMobile()) closeSidebar();
+    });
+  });
+
+  // ═══ RESTAURAR ESTADO DEL SIDEBAR (Escritorio) ═══
+  if (!isMobile()) {
     const wasCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
     if (wasCollapsed) {
       sidebar.classList.add('collapsed');

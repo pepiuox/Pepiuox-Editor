@@ -5,6 +5,7 @@
     <a class="btn btn-primary btn-sm" href="<?= url('admin/api/create') ?>"><i class="bi bi-plus"></i> New</a>
   </div>
   <div class="card-body p-0">
+    <div class="table-responsive">
     <table class="table">
       <thead><tr><th>Name</th><th>API Key</th><th>Status</th><th>Rate Limit</th><th>Last Used</th><th></th></tr></thead>
       <tbody>
@@ -23,5 +24,6 @@
       <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
 </div>

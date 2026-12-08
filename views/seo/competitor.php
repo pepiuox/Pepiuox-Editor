@@ -115,6 +115,7 @@ if (!function_exists('_seoDiffBadge')) {
         <div class="card">
             <div class="card-header"><h3><i class="bi bi-bar-chart"></i> Comparativa con Top 10 de Google</h3></div>
             <div class="card-body">
+                <div class="table-responsive">
                 <table class="table table-sm">
                     <thead>
                         <tr>
@@ -160,6 +161,7 @@ if (!function_exists('_seoDiffBadge')) {
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>

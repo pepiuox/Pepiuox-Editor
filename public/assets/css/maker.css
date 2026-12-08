@@ -3749,3 +3749,344 @@ body.sidebar-collapsed .main {
         transition: none;
     }
 }
+
+/* ================================================================
+   22. ADAPTABILIDAD · MÓVIL Y TABLET (2026-11-13)
+   ----------------------------------------------------------------
+   Capa de corrección. Va al FINAL del archivo a propósito: es la
+   última palabra de la cascada, igual que el bloque de rediseño.
+
+   Motivos, por orden de gravedad:
+
+   1. TABLET (769–991 px). `.sidebar` se oculta con translateX(-100%)
+      desde los estilos en línea de `views/partials/sidebar.php`, pero
+      `.main` conservaba su `margin-left: 280px`. Resultado: 280 px de
+      hueco vacío a la izquierda y el contenido comprimido a la mitad
+      de la pantalla, con las tablas y sus botones recortados.
+
+   2. `.card` recorta con `overflow: hidden` (necesario para las
+      esquinas redondeadas). Sin un contenedor desplazable, cualquier
+      tabla ancha se cortaba en seco y la ÚLTIMA COLUMNA —la de las
+      acciones (Builder, Editar, Ver, Eliminar)— quedaba invisible.
+      Ahora `.table-responsive` desplaza y esa columna se fija a la
+      derecha para que nunca salga del campo de visión.
+
+   3. `views/partials/topbar.php` y `views/partials/sidebar.php` usan
+      tokens (`--border-color`, `--text-main`, `--accent-light`,
+      `--text-muted-light`, `--bg-main`) que solo definía el CSS del
+      sitio público. En el panel no existían: sin bordes, sin color de
+      hover y sin contraste en el ítem activo. Se declaran aquí como
+      alias de los tokens reales del panel.
+
+   4. Área táctil: los `.btn-sm` bajaban de 30 px de alto. En pantalla
+      táctil se pulsaba el botón de al lado.
+
+   5. `.main` carecía de `min-width: 0`. Como elemento flex, su
+      `min-width: auto` lo estiraba hasta el ancho mínimo del contenido
+      (la tabla), provocando desplazamiento horizontal de página entera
+      en vez de un desplazamiento dentro de la tabla.
+
+   Los `!important` son deliberados y acotados: los bloques <style> de
+   `sidebar.php` y `topbar.php` se imprimen DESPUÉS de este archivo en
+   el documento, así que sin `!important` ganarían por orden. Revertir
+   esta capa es borrar esta sección.
+   ================================================================ */
+
+/* ── 22.1 Alias de tokens que usan los partials ─────────────────── */
+:root {
+    --border-color: var(--border);
+    --text-main: var(--text-primary);
+    --text-muted-light: var(--text-muted);
+    --accent-light: rgba(var(--accent-rgb), 0.12);
+    --bg-main: var(--bg-principal);
+}
+
+/* ── 22.2 Contención horizontal ────────────────────────────────── */
+.wrapper,
+.main,
+.main-content {
+    /* Sin esto, un hijo ancho (tabla, código, URL larga) estira el
+       contenedor flex y desplaza la página completa. */
+    min-width: 0;
+}
+
+.main-content {
+    max-width: 100%;
+    /* El desplazamiento horizontal vive en .table-responsive, no aquí. */
+    overflow-x: hidden;
+}
+
+/* El hueco del sidebar solo existe cuando el sidebar se ve. */
+@media (max-width: 991.98px) {
+
+    .main,
+    body.sidebar-collapsed .main {
+        margin-left: 0 !important;
+    }
+
+    .main-content {
+        margin-left: 0 !important;
+    }
+
+    /* Un solo estado visible en pantalla estrecha: el cajón abierto.
+       Se aceptan las dos clases porque conviven app.js (.active) y el
+       bloque <script> de sidebar.php (.sidebar-open). */
+    .sidebar {
+        width: 280px !important;
+        transform: translateX(-100%) !important;
+        box-shadow: var(--shadow-xl);
+    }
+
+    .sidebar.active,
+    .sidebar.sidebar-open {
+        transform: translateX(0) !important;
+    }
+
+    /* El fondo del cajón. Hace falta insistir: más arriba, en
+       `@media (min-width: 769px)`, hay un `.sidebar-overlay { display: none
+       !important }`. Ese bloque se escribió cuando el cajón solo existía por
+       debajo de 768 px; con el corte real en 992 px dejaba la franja de tablet
+       sin telón: el menú entraba, el fondo quedaba bloqueado y no había ni
+       oscurecido ni superficie donde tocar para cerrar. */
+    .sidebar-overlay {
+        display: none;
+    }
+
+    .sidebar-overlay.active {
+        display: block !important;
+    }
+
+    /* En el cajón manda el ancho completo: el plegado por iconos no
+       tiene sentido cuando el menú flota sobre el contenido.
+       El `transform` se repite aquí porque `.sidebar.collapsed` (más
+       arriba) lo fuerza a `none !important`: sin esta regla, reducir la
+       ventana con el menú plegado dejaba el panel abierto encima del
+       contenido y sin overlay. */
+    .sidebar.collapsed {
+        width: 280px !important;
+        transform: translateX(-100%) !important;
+    }
+
+    .sidebar.collapsed.active,
+    .sidebar.collapsed.sidebar-open {
+        transform: translateX(0) !important;
+    }
+
+    .sidebar.collapsed .brand-info,
+    .sidebar.collapsed .brand-text,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .nav-link span,
+    .sidebar.collapsed .nav-link .arrow,
+    .sidebar.collapsed .nav-badge,
+    .sidebar.collapsed .user-info,
+    .sidebar.collapsed .submenu {
+        display: revert !important;
+    }
+
+    .sidebar.collapsed .nav-link,
+    .sidebar.collapsed .sidebar-brand,
+    .sidebar.collapsed .sidebar-user {
+        justify-content: flex-start;
+    }
+}
+
+/* ── 22.3 Tablas: desplazamiento y columna de acciones fija ────── */
+.table-responsive {
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    max-width: 100%;
+}
+
+@media (max-width: 991.98px) {
+
+    /* La celda de acciones (`text-end` es la marca que ya usan las
+       vistas para la última columna) viaja pegada al borde derecho
+       del contenedor: se ve sin necesidad de desplazar. */
+    .table td.text-end:last-child,
+    .table th.text-end:last-child {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        background: var(--bg-card);
+        box-shadow: -10px 0 12px -10px rgba(0, 0, 0, 0.65);
+        white-space: nowrap;
+    }
+
+    .table th.text-end:last-child {
+        background: var(--bg-card-2);
+    }
+
+    .table td,
+    .table th {
+        padding: 10px 12px;
+    }
+
+    /* Los botones de acción no se apilan ni se estrujan. */
+    .table td.text-end:last-child .btn,
+    .table td:last-child .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+}
+
+/* ── 22.4 Cabeceras de tarjeta y barras de acciones ────────────── */
+.card-header {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+}
+
+/* Un grupo de botones en la cabecera nunca debe salirse de la
+   tarjeta: si no cabe en una línea, pasa a la siguiente. */
+.card-header>.d-flex,
+.card-header>.btn-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.card-header>.d-flex>.btn {
+    flex: 0 1 auto;
+}
+
+/* ── 22.5 Topbar ───────────────────────────────────────────────── */
+.topbar {
+    gap: 0.5rem;
+}
+
+.topbar-left {
+    /* Permite que el título se recorte en vez de empujar los botones
+       fuera de la pantalla. Es el motivo de que en móvil el botón de
+       plegar menú desapareciera con títulos largos. */
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.topbar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-right {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+}
+
+/* ── 22.6 Pantallas estrechas (móvil) ──────────────────────────── */
+@media (max-width: 767.98px) {
+
+    /* El margen se lo da `.main-content`; un margen por tarjeta lo
+       duplicaba y dejaba el contenido en una franja estrecha. */
+    .card {
+        margin: 0 0 1rem;
+    }
+
+    .main-content {
+        padding: 14px 12px 28px !important;
+    }
+
+    /* Las filas de botones del contenido (guardar, cancelar, filtros)
+       se reparten el ancho en vez de desbordar. */
+    .main-content .d-flex.gap-2,
+    .main-content .d-flex.gap-3 {
+        flex-wrap: wrap;
+    }
+
+    .card-header {
+        padding: 12px 14px;
+    }
+
+    .card-header .d-flex>.btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    /* En formularios, las acciones ocupan el ancho completo y el
+       primario se distingue del secundario. */
+    .main-content form>.d-flex>.btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+/* ── 22.7 Área táctil ──────────────────────────────────────────── */
+@media (pointer: coarse), (max-width: 991.98px) {
+
+    .btn {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+    }
+
+    .btn-sm {
+        min-height: 36px;
+        padding: 0.45rem 0.75rem;
+    }
+
+    /* En el cajón, cada opción de menú es un objetivo de 44 px. */
+    .sidebar .nav-link {
+        min-height: 44px;
+    }
+
+    .form-control,
+    .form-select {
+        min-height: 42px;
+        font-size: 16px;
+        /* 16px evita el zoom automático de iOS al enfocar. */
+    }
+
+    .btn-toggle-sidebar {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+/* ── 22.8 Impresión coherente con el nuevo mapeo de columnas ───── */
+@media print {
+
+    .table td.text-end:last-child,
+    .table th.text-end:last-child {
+        position: static;
+        box-shadow: none;
+    }
+}
+
+/* ── 22.9 Estado «activo» de los botones ──────────────────────────
+   Fallo medido en el navegador, no supuesto: en la lista de Páginas el
+   filtro seleccionado —«Todas» por defecto— se pintaba con
+   `color: rgb(33, 37, 41)` sobre la tarjeta `#151d27`. Es decir, texto
+   casi negro sobre fondo casi negro: seguía en el DOM, ocupaba su sitio
+   y respondía al clic, pero no se leía.
+
+   La causa es de especificidad, no de tema. Bootstrap 5.3 trae
+
+       .btn-check:checked + .btn, .btn.active, .btn.show, ... {
+           color: var(--bs-btn-active-color);
+       }
+
+   con especificidad (0,2,0). En un `.btn` sin variante ese token vale el
+   color de cuerpo (#212529), y así le gana a `.btn-ghost` del tema
+   (0,1,0). Con el mismo peso pero más abajo en la cascada, esta regla
+   devuelve el color del acento.
+
+   No se usa solo el color para marcar el estado: el anillo interior
+   mantiene la señal visible en alto contraste y para quien no distingue
+   tonos (WCAG 1.4.1). ---- */
+.btn-ghost.active,
+.btn-ghost:active,
+.btn-ghost.show {
+    background: rgba(var(--accent-rgb), 0.12);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.4);
+}
+
+.btn-ghost.active:hover,
+.btn-ghost:active:hover {
+    background: rgba(var(--accent-rgb), 0.18);
+    color: var(--accent);
+}

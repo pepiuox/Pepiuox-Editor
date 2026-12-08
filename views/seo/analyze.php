@@ -61,6 +61,7 @@ $siteName = \App\Services\SettingService::get('general', 'site_name', 'PePiuoX E
     <div class="card">
       <div class="card-header"><h3><i class="bi bi-bar-chart"></i> Estadísticas</h3></div>
       <div class="card-body">
+        <div class="table-responsive">
         <table class="table table-sm">
           <tr><td>Título</td><td class="text-end"><strong><?= $result['stats']['title_length'] ?></strong> / 60</td></tr>
           <tr><td>Descripción</td><td class="text-end"><strong><?= $result['stats']['desc_length'] ?></strong> / 160</td></tr>
@@ -69,6 +70,7 @@ $siteName = \App\Services\SettingService::get('general', 'site_name', 'PePiuoX E
           <tr><td>Contenido</td><td class="text-end"><strong><?= $result['stats']['content_length'] ?></strong> chars</td></tr>
           <tr><td>Enlaces internos</td><td class="text-end"><strong><?= $result['stats']['internal_links'] ?></strong></td></tr>
         </table>
+        </div>
       </div>
     </div>
   </div>

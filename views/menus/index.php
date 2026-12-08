@@ -116,6 +116,7 @@ $totalItems = (int) ($stats['items'] ?? 0);
         </div>
 
         <div class="card-body p-0">
+            <div class="table-responsive">
             <table class="table">
                 <thead>
                     <tr>
@@ -170,6 +171,7 @@ $totalItems = (int) ($stats['items'] ?? 0);
                     <?php endif; ?>
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 <?php endforeach; ?>

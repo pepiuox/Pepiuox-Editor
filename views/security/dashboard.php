@@ -170,6 +170,7 @@ RATE LIMITING ACTIVO
                 <h3><i class="bi bi-speedometer2 text-warning"></i> Rate Limiting Activo</h3>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table">
                     <thead>
                         <tr>
@@ -229,6 +230,7 @@ RATE LIMITING ACTIVO
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -277,6 +279,7 @@ TABLAS DE AMENAZAS
                 <h3><i class="bi bi-exclamation-triangle text-danger"></i> Top IPs atacantes</h3>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table">
                     <thead><tr><th>IP</th><th>Intentos</th><th>Usuarios</th><th>Último</th><th></th></tr></thead>
                     <tbody>
@@ -304,6 +307,7 @@ TABLAS DE AMENAZAS
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -314,6 +318,7 @@ TABLAS DE AMENAZAS
                 <h3><i class="bi bi-person-badge text-warning"></i> Usuarios más atacados</h3>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table">
                     <thead><tr><th>Usuario</th><th>Intentos</th><th>IPs únicas</th><th>Último</th></tr></thead>
                     <tbody>
@@ -330,6 +335,7 @@ TABLAS DE AMENAZAS
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -346,6 +352,7 @@ IPs BLOQUEADAS Y USUARIOS BANEADOS
                 <span class="badge badge-danger"><?= count($activeBlockedIps) ?></span>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table">
                     <thead><tr><th>IP</th><th>Motivo</th><th>Hasta</th><th></th></tr></thead>
                     <tbody>
@@ -373,6 +380,7 @@ IPs BLOQUEADAS Y USUARIOS BANEADOS
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -384,6 +392,7 @@ IPs BLOQUEADAS Y USUARIOS BANEADOS
                 <span class="badge badge-danger"><?= count($bannedUsers) ?></span>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table">
                     <thead><tr><th>Usuario</th><th>Email</th><th>Motivo</th><th>Baneado</th></tr></thead>
                     <tbody>
@@ -400,6 +409,7 @@ IPs BLOQUEADAS Y USUARIOS BANEADOS
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -415,6 +425,7 @@ SESIONES ACTIVAS Y ACTIVIDAD SOSPECHOSA
                 <h3><i class="bi bi-broadcast text-info"></i> Sesiones activas (últimos 30 min)</h3>
             </div>
             <div class="card-body p-0">
+                <div class="table-responsive">
                 <table class="table table-sm">
                     <thead><tr><th>Usuario</th><th>IP</th><th>Rol</th><th>Activo hace</th></tr></thead>
                     <tbody>
@@ -433,6 +444,7 @@ SESIONES ACTIVAS Y ACTIVIDAD SOSPECHOSA
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
