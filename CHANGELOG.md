@@ -60,6 +60,50 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Corregido
 
+- **El panel se puede usar en móvil y tablet, medido en navegador.** La capa 22
+  de `maker.css` arregla lo que el recorte de las tarjetas escondía: 26 tablas de
+  18 vistas quedan dentro de `.table-responsive` y su columna de acciones viaja
+  fija a la derecha; el margen de 280 px que dejaba el menú oculto en la franja
+  de 769–991 px desaparece; `.main`, `.wrapper` y `.main-content` recuperan
+  `min-width: 0`; el título de la topbar se recorta en vez de empujar los
+  botones; y las áreas táctiles suben a 40/36/44 px. Medido con Edge y emulación
+  de dispositivo a 375, 768, 834 y 1280 px: en la lista de Páginas los botones
+  de acción pasan de **0 de 16 alcanzables a 16 de 16** en móvil y tablet, y el
+  botón «Nueva» deja de quedar fuera de pantalla a 375 px. Ficha:
+  `02-DOCS/wiki/ftd/adaptabilidad-movil-tablet-admin.md`.
+- **El filtro activo de las listas ya se lee.** Bootstrap impone
+  `.btn.active { color: var(--bs-btn-active-color) }` —(0,2,0) de especificidad—
+  y en un `.btn` sin variante ese token vale el color de cuerpo `#212529`; sobre
+  la tarjeta oscura el filtro seleccionado quedaba en **1.02:1** de contraste:
+  invisible, aunque seguía siendo pulsable. Ahora va con el acento y anillo
+  interior (**6.49:1**, por encima del 4.5:1 de AA) sin depender solo del color.
+- **El menú lateral responde a un solo manejador.** `app.js` y un `<script>` en
+  línea en `views/partials/sidebar.php` escuchaban el mismo `#toggleSidebar` con
+  cortes distintos (768 px y 992 px, clases `active`/`collapsed` y
+  `sidebar-open`): un clic abría el cajón y a la vez plegaba el menú y escribía
+  la preferencia. Se retira el bloque duplicado —161 líneas— y `app.js` se
+  alinea con el corte real de la hoja de estilos (`MOBILE_MAX = 991`), con
+  cierre por `Escape`, bloqueo del desplazamiento del fondo y plegado a columna
+  de iconos en escritorio.
+- **El telón del menú vuelve entre 769 y 991 px.** `@media (min-width: 769px)
+  { .sidebar-overlay { display: none !important } }` se escribió cuando el cajón
+  solo existía por debajo de 768 px; con el corte real en 992 px, en tablet el
+  menú entraba sin oscurecido ni superficie donde tocar para cerrar.
+- **`App\Core\Security` ya no se inventa la clave en cada petición.**
+  `encrypt()`, `decrypt()`, `hash()` y las firmas usan la clave configurada en
+  `APP_KEY`; sin ella lanzan una excepción que explica cómo generarla, en vez de
+  producir datos cifrados que no se pueden descifrar en la petición siguiente.
+  Además `verifySignature()` nunca podía validar nada: la firma incluía `time()`
+  y un nonce aleatorio, así que recalcularla daba siempre otro valor. Ahora es
+  determinista sobre el texto.
+- **`buildServiceContainer()` registra los servicios que dice registrar.**
+  `new Security()` iba sin el `Database` que exige su constructor: el
+  `ArgumentCountError` lo capturaba el `try/catch`, `security` quedaba en null
+  en **todas** las peticiones y, como `FileManagerService` lo exige en su
+  argumento #4, el gestor de archivos tampoco se construía. En el mismo bloque
+  había un `UserService` que no existe como clase: `class_exists()` devolvía
+  false y el servicio quedaba en null sin dejar rastro. El contenedor pasa de
+  tres servicios nulos a ninguno.
 - **Los proveedores de medición ya tienen permiso declarado.** `AnalyticsController::providers`
   y `::saveProviders` eran las dos únicas acciones del panel fuera del mapa de
   `config/permissions.php`: el controlador ya exigía `settings.manage` con
@@ -203,6 +247,17 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Pruebas
 
+- `tests/arranque/check.php` (nuevo), 16 comprobaciones: ningún servicio del
+  contenedor queda en null, `security` y `fileManager` se construyen,
+  `UserService` no vuelve como servicio fantasma, `bootstrap.php` no contiene
+  ninguna llamada `new Security()` sin `Database`, `app_key` existe en la
+  configuración y —lo que de verdad cubre el fallo— **lo cifrado, firmado y
+  hasheado por una instancia se descifra y valida en otra distinta**, que es el
+  equivalente a dos peticiones seguidas.
+- `tests/paneles/vista.php` (nuevo): pinta vistas completas del panel con el
+  layout y el Super Admin real de la base, y las guarda en `storage/preview/`
+  para revisarlas en el navegador a cualquier ancho. Es el arnés con el que se
+  midió la adaptabilidad de móvil y tablet.
 - `tests/builder/canvas.php` y `tests/builder/canvas.test.js`: comprueban el
   orden de las hojas, que el contexto se aplique **solo** al iframe, que se
   reaplique al recargar el frame y que el panel siga sin cargar ninguna hoja
