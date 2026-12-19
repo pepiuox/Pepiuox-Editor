@@ -8,7 +8,9 @@
  * presentación sobre los elementos nativos.
  *
  * Cada bloque pasa de ser un botón con icono a una tarjeta con el icono grande
- * arriba y el nombre debajo, en una rejilla de dos columnas.
+ * arriba y el nombre debajo. La rejilla se adapta al ancho del panel: dos
+ * columnas en el panel estrecho y tres cuando el panel es ancho, sin estirar
+ * una tarjeta a todo el ancho.
  *
  * @package Assets\Css
  * @since   2026-10-30
@@ -67,7 +69,7 @@
    la clase que GrapesJS sí quita y pone. */
 .gjs-block-category .gjs-blocks-c {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
     gap: .4rem;
     padding: .45rem .5rem .6rem;
 }

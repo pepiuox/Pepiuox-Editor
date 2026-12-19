@@ -42,6 +42,11 @@ $editorIncludeBootstrap = $editorIncludeBootstrap ?? true;
      Con `?v=` para que un cambio de estilos llegue sin recargar la caché. -->
 <link rel="stylesheet" href="<?= e(asset_versioned('css/blocks-library.css')) ?>">
 
+<!-- Geometría y acabado de los paneles nativos de GrapesJS (ancho del panel
+     lateral, botones de barra, Campos de propiedades y gestor de estilos).
+     Va después de GrapesJS y de blocks-library para poder ajustarlos. -->
+<link rel="stylesheet" href="<?= e(asset_versioned('css/editor-grapesjs.css')) ?>">
+
 <!-- CodeMirror 5 (local): núcleo, tema y pliegue de código -->
 <link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/lib/codemirror.min.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset_versioned('vendor/codemirror/theme/dracula.min.css')) ?>">

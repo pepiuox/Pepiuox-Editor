@@ -60,6 +60,37 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Corregido
 
+- **El builder y el editor de plantillas vuelven a mostrar los componentes de
+  GrapesJS.** Al subir el núcleo a 0.23.9 se dejó `cssIcons: ''` para no pedir
+  Font Awesome a un CDN, pero los botones internos de los paneles de GrapesJS
+  (`Bloques`, `Capas`, `Estilos`, `Propiedades`, vista previa, pantalla completa
+  y exportar) son `<span class="fa fa-…">`: sin esa hoja quedaban vacíos. El
+  panel de Bloques existía y los 308 bloques estaban registrados, pero no había
+  ningún icono visible para abrirlo; al entrar solo se veía el gestor de estilos
+  vacío. `EditorKit.enhancePanels()` traduce esos ocho botones a Bootstrap Icons
+  (ya servido en local, sin peticiones externas), les pone `title` y
+  `aria-label` en español y abre la pestaña de Bloques al arrancar.
+- **Los paneles de GrapesJS tienen un ancho de trabajo y campos completos.**
+  `public/assets/css/editor-grapesjs.css` (nuevo, cargado después de GrapesJS y
+  de `blocks-library.css`) sustituye el 15 % por defecto por
+  `--gjs-left-width: clamp(240px, 25vw, 320px)`, la misma variable que GrapesJS
+  usa para el panel y para calcular el ancho del lienzo: a 1920 px el panel pasa
+  de 195 a 320 px y el lienzo de 1105 a 980 px, sin solaparse. Los ocho botones
+  de barra son ahora botones compactos de 32×32 px con icono centrado, hover,
+  estado activo y foco visible. Los rasgos del componente (`Id`, `Title`, …)
+  usan `flex: 1 1 0; min-width: 0` en el campo y `min-width: 0` en el input: a
+  1920 px los inputs miden 191 px y terminan en 1567 px dentro de un panel que
+  acaba en 1580 px, sin ningún elemento desbordado. El gestor de estilos y el
+  árbol de capas reciben el mismo tratamiento. La rejilla de bloques de
+  `blocks-library.css` pasa de dos columnas fijas a
+  `repeat(auto-fill, minmax(84px, 1fr))`: tres columnas de 93×86 px con el panel
+  ancho, sin etiquetas cortadas ni tarjetas estiradas. Aplicado al builder de
+  páginas, al editor de plantillas y al constructor del pie. Verificado en Edge
+  headless a 1920 y 1440 px con clics y arrastre reales: clic en `Estilos`
+  muestra 6 sectores y 23 propiedades del `h1` seleccionado en el lienzo, sin
+  desbordes; `Capas` pinta el árbol; `Propiedades` muestra sus campos completos;
+  y arrastrar el bloque `Text` a una plantilla nueva inserta un componente.
+  Ficha: `02-DOCS/wiki/ftd/editor-grapesjs-paneles-visibles.md`.
 - **El panel se puede usar en móvil y tablet, medido en navegador.** La capa 22
   de `maker.css` arregla lo que el recorte de las tarjetas escondía: 26 tablas de
   18 vistas quedan dentro de `.table-responsive` y su columna de acciones viaja

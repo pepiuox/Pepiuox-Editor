@@ -256,6 +256,102 @@ try {
 }
 check('al ejecutarse, su fallo no se propaga a grapesjs.init', lanzo === false);
 
+console.log('\n== 8. Botones de panel: Bootstrap Icons local y Bloques abierto ==');
+
+// Simula el DOM que necesita enhancePanels: el botón de Bloques del panel de
+// vistas. `click()` añade la clase activa, como hace GrapesJS al pulsarlo.
+const botonBloques = {
+    className: 'gjs-pn-btn fa fa-th-large',
+    clicks: 0,
+    click() {
+        this.clicks++;
+        this.className += ' gjs-pn-active';
+    }
+};
+const sandboxPaneles = {
+    window: {},
+    document: {
+        addEventListener() {},
+        querySelector(selector) {
+            return selector === '.gjs-pn-views .gjs-pn-btn[aria-label="Bloques"]' ? botonBloques : null;
+        },
+        querySelectorAll() { return []; },
+        createElement() { return {}; },
+        body: { appendChild() {} }
+    },
+    console: { log() {}, warn() {}, error() {} }
+};
+vm.createContext(sandboxPaneles);
+vm.runInContext(fs.readFileSync(fichero, 'utf8'), sandboxPaneles);
+const kitPaneles = sandboxPaneles.window.EditorKit;
+
+check('enhancePanels está expuesto', typeof kitPaneles.enhancePanels === 'function');
+check('hay ocho botones de panel traducidos', kitPaneles.PANEL_BUTTONS.length === 8);
+check('el botón de Bloques usa una clase de Bootstrap Icons',
+    kitPaneles.PANEL_BUTTONS.some((b) => b.id === 'open-blocks' && b.icono === 'bi-grid-3x3-gap'));
+
+let onReadyLlamado = false;
+const botonesCreados = {};
+kitPaneles.PANEL_BUTTONS.forEach((def) => {
+    botonesCreados[def.panel + ':' + def.id] = {
+        attrs: {},
+        set(prop, valor) {
+            if (prop === 'className') this.cls = valor;
+            if (prop === 'attributes') this.attrs = valor;
+            return this;
+        },
+        get(prop) { return prop === 'attributes' ? this.attrs : this.cls; }
+    };
+});
+const editorPanelesFalso = {
+    Panels: {
+        getButton(panel, id) { return botonesCreados[panel + ':' + id] || null; }
+    },
+    onReady() { onReadyLlamado = true; }
+};
+
+kitPaneles.enhancePanels(editorPanelesFalso);
+
+const botonBloquesModelo = botonesCreados['views:open-blocks'];
+check('quita las clases fa y aplica Bootstrap Icons', botonBloquesModelo.cls === 'bi bi-grid-3x3-gap', botonBloquesModelo.cls);
+check('pone title y aria-label en español al botón de Bloques',
+    botonBloquesModelo.attrs.title === 'Bloques' && botonBloquesModelo.attrs['aria-label'] === 'Bloques');
+check('todos los botones traducidos dejan de depender de Font Awesome',
+    Object.values(botonesCreados).every((b) => typeof b.cls === 'string' && b.cls.indexOf('bi bi-') === 0));
+check('abre el panel de Bloques pulsando su botón una sola vez', botonBloques.clicks === 1, botonBloques.clicks);
+check('no necesita onReady si el botón ya existe', onReadyLlamado === false);
+
+kitPaneles.enhancePanels(editorPanelesFalso);
+check('volver a llamarlo no cierra el panel ya abierto', botonBloques.clicks === 1, botonBloques.clicks);
+
+let lanzoPaneles = false;
+try {
+    kitPaneles.enhancePanels({});
+    kitPaneles.enhancePanels({ Panels: { getButton() { return null; } } });
+} catch (err) {
+    lanzoPaneles = true;
+}
+check('un editor sin Panels o sin botones no rompe la inicialización', lanzoPaneles === false);
+
+console.log('\n== 9. Paneles de GrapesJS: ancho de trabajo, rejilla y campos ==');
+
+const parcialHead = fs.readFileSync(path.join(root, 'views', 'partials', 'editor-assets-head.php'), 'utf8');
+const cssEditor = fs.readFileSync(path.join(root, 'public', 'assets', 'css', 'editor-grapesjs.css'), 'utf8');
+const cssBloques = fs.readFileSync(path.join(root, 'public', 'assets', 'css', 'blocks-library.css'), 'utf8');
+
+const posBloquesCss = parcialHead.indexOf("css/blocks-library.css");
+const posEditorCss = parcialHead.indexOf("css/editor-grapesjs.css");
+check('la hoja de paneles se carga después de blocks-library.css', posEditorCss !== -1 && posBloquesCss !== -1 && posBloquesCss < posEditorCss);
+check('ya no queda la forzada de una sola columna en el parcial', parcialHead.indexOf('grid-template-columns: 1fr') === -1);
+check('el panel usa un ancho de trabajo acotado, no el 15 % por defecto',
+    cssEditor.indexOf('--gjs-left-width: clamp(240px, 25vw, 320px)') !== -1);
+check('los campos de propiedades pueden encogerse para no salirse del panel',
+    cssEditor.indexOf('.gjs-field-wrp') !== -1 && /\.gjs-field-wrp\s*\{[^}]*min-width:\s*0/s.test(cssEditor));
+check('los botones de barra son compactos y con foco visible',
+    /\.gjs-pn-btn\s*\{[^}]*width:\s*32px/s.test(cssEditor) && cssEditor.indexOf(':focus-visible') !== -1);
+check('la rejilla de bloques se adapta al ancho con auto-fill', cssBloques.indexOf('repeat(auto-fill, minmax(84px, 1fr))') !== -1);
+check('la hoja de paneles no pide recursos externos', !/url\s*\(\s*['"]?https?:/i.test(cssEditor) && cssEditor.indexOf('@import') === -1);
+
 console.log('\nResultado: ' + total + ' comprobaciones, ' + failed + ' fallos');
 if (failed > 0) {
     process.exitCode = 1;

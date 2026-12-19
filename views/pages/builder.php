@@ -1961,6 +1961,13 @@ function initGrapesJS() {
         colorPicker: { appendTo: 'parent' }
     });
 
+    // GrapesJS pinta sus botones de panel con clases `fa fa-*`; sin Font Awesome
+    // quedaban vacíos. EditorKit los pasa a Bootstrap Icons (local, ya cargado)
+    // y abre el panel de Bloques para que los componentes se vean al entrar.
+    if (typeof EditorKit.enhancePanels === 'function') {
+        EditorKit.enhancePanels(gjsEditor);
+    }
+
     // El lienzo se pinta como el sitio publicado, no como el panel: `data-bs-theme`
     // y `public-site` se aplican SOLO al documento del iframe (ver EditorKit).
     // Se comprueba que la función exista: con una copia antigua de

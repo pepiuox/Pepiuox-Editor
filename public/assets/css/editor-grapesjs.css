@@ -1,0 +1,252 @@
+/**
+ * editor-grapesjs.css — geometría y acabado de los paneles nativos de GrapesJS.
+ *
+ * Se carga solo en los editores que usan views/partials/editor-assets-head.php
+ * (builder de páginas, editor de plantillas y constructor del pie), después de
+ * grapes.min.css y de blocks-library.css. No toca el documento del lienzo.
+ *
+ * Qué resuelve:
+ *   1. El panel lateral de GrapesJS medía el 15 % del editor (~195 px a 1920 px,
+ *      123 px a 1440 px). Ahí no caben los campos de propiedades y los bloques
+ *      quedan diminutos o gigantes según el ancho. Se fija un ancho de trabajo
+ *      con `--gjs-left-width`, la misma variable que GrapesJS usa para el panel
+ *      y para calcular el ancho del lienzo. Así ambos cambian a la vez.
+ *   2. Los botones de las barras (vista previa, exportar, estilos, capas,
+ *      propiedades, bloques) dejan de ser cuadrados oscuros grandes: pasan a
+ *      ser botones compactos de 32 px con un icono Bootstrap Icons centrado,
+ *      estado hover, estado activo y foco visible.
+ *   3. Los rasgos del componente (Id, Title, clases, atributos…) ocupan el 100 %
+ *      del panel: la etiqueta no empuja al campo fuera del borde y los campos
+ *      pueden encogerse (`min-width: 0`) en lugar de recortarse.
+ *   4. El gestor de estilos gana aire y legibilidad sin cambiar sus controles.
+ *
+ * Todas las variables del panel llevan valor de respaldo para que la hoja
+ * funcione también fuera del builder (por ejemplo, en el constructor del pie).
+ *
+ * @package Assets\Css
+ */
+
+/* ═══ 1. Ancho de trabajo del panel lateral ═══════════════════════════════ */
+#gjs {
+    /* 240 px en pantallas estrechas, 25 % del viewport en medianas y 320 px
+       como máximo. GrapesJS aplica el valor a `.gjs-pn-views`, `.gjs-pn-views-
+       container`, `.gjs-pn-options` y al ancho de `.gjs-cv-canvas`. */
+    --gjs-left-width: clamp(240px, 25vw, 320px);
+    --editor-panel-bg: var(--builder-bg-2, #161b22);
+    --editor-panel-bg-deep: var(--builder-bg, #0d1117);
+    --editor-panel-border: var(--builder-border, #30363d);
+    --editor-panel-text: var(--builder-text, #e6edf3);
+    --editor-panel-muted: var(--builder-text-muted, #8b949e);
+    --editor-panel-accent: var(--builder-accent, #00d4aa);
+}
+
+/* ═══ 2. Barras superiores y botones compactos ════════════════════════════ */
+#gjs .gjs-pn-options,
+#gjs .gjs-pn-views {
+    height: 42px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--editor-panel-border);
+    background: var(--editor-panel-bg) !important;
+}
+
+#gjs .gjs-pn-options .gjs-pn-buttons,
+#gjs .gjs-pn-views .gjs-pn-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+}
+
+#gjs .gjs-pn-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--editor-panel-muted) !important;
+    font-size: 16px;
+    line-height: 1;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+#gjs .gjs-pn-btn:hover {
+    background: rgba(0, 212, 170, .10);
+    color: var(--editor-panel-accent) !important;
+}
+
+#gjs .gjs-pn-btn.gjs-pn-active,
+#gjs .gjs-pn-btn.gjs-four-color.gjs-pn-active {
+    background: rgba(0, 212, 170, .14);
+    box-shadow: inset 0 0 0 1px rgba(0, 212, 170, .35);
+    color: var(--editor-panel-accent) !important;
+}
+
+#gjs .gjs-pn-btn:focus-visible {
+    outline: 2px solid var(--editor-panel-accent);
+    outline-offset: 1px;
+}
+
+/* ═══ 3. Columna de vistas (Bloques, Capas, Estilos, Propiedades) ═════════ */
+#gjs .gjs-pn-views-container {
+    border-left: 1px solid var(--editor-panel-border);
+    background: var(--editor-panel-bg) !important;
+    box-shadow: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--editor-panel-border) transparent;
+}
+
+#gjs .gjs-pn-views-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+#gjs .gjs-pn-views-container::-webkit-scrollbar-thumb {
+    border: 2px solid var(--editor-panel-bg);
+    border-radius: 8px;
+    background: var(--editor-panel-border);
+}
+
+/* ═══ 4. Capas ════════════════════════════════════════════════════════════ */
+#gjs .gjs-layer-item {
+    min-height: 30px;
+    padding: 6px 10px;
+    color: var(--editor-panel-text);
+    font-size: .72rem;
+    font-weight: 400;
+}
+
+#gjs .gjs-layer-item:hover {
+    background: rgba(255, 255, 255, .045);
+}
+
+#gjs .gjs-layer-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ═══ 5. Propiedades / rasgos del componente ══════════════════════════════ */
+#gjs .gjs-trt-header {
+    padding: 12px 12px 9px;
+    border-bottom: 1px solid var(--editor-panel-border);
+    color: var(--editor-panel-muted);
+    font-size: .68rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+#gjs .gjs-trt-trait {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 7px 12px;
+    gap: 8px;
+    align-items: center;
+    color: var(--editor-panel-text);
+    font-weight: 400;
+}
+
+#gjs .gjs-trt-trait .gjs-label-wrp {
+    flex: 0 0 32%;
+    width: 32%;
+    min-width: 0;
+}
+
+#gjs .gjs-trt-trait .gjs-label {
+    color: var(--editor-panel-muted);
+    font-size: .72rem;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Sin `min-width: 0` un input de texto impone su ancho intrínseco y empuja el
+   campo fuera del panel: es exactamente el recorte de la captura. */
+#gjs .gjs-trt-trait .gjs-field-wrp {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+
+#gjs .gjs-trt-trait .gjs-field {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--editor-panel-border);
+    border-radius: 6px;
+    background: var(--editor-panel-bg-deep);
+}
+
+#gjs .gjs-trt-trait .gjs-field input,
+#gjs .gjs-trt-trait .gjs-field select,
+#gjs .gjs-trt-trait .gjs-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    color: var(--editor-panel-text);
+    font-size: .75rem;
+}
+
+#gjs .gjs-trt-trait .gjs-field input:focus,
+#gjs .gjs-trt-trait .gjs-field select:focus,
+#gjs .gjs-trt-trait .gjs-field textarea:focus {
+    outline: 2px solid var(--editor-panel-accent);
+    outline-offset: -2px;
+}
+
+/* ═══ 6. Gestor de estilos ════════════════════════════════════════════════ */
+#gjs .gjs-sm-sector {
+    border-bottom: 1px solid var(--editor-panel-border);
+}
+
+#gjs .gjs-sm-sector-title {
+    padding: 9px 10px;
+    color: var(--editor-panel-text);
+    font-size: .74rem;
+    font-weight: 600;
+}
+
+#gjs .gjs-sm-properties {
+    padding: 8px 6px;
+}
+
+#gjs .gjs-sm-property {
+    min-width: 0;
+    margin-bottom: 7px;
+    padding: 0 5px;
+}
+
+#gjs .gjs-sm-label {
+    margin: 4px 4px 3px 0;
+    color: var(--editor-panel-muted);
+    font-size: .7rem;
+}
+
+#gjs .gjs-sm-property .gjs-field {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--editor-panel-border);
+    border-radius: 6px;
+    background: var(--editor-panel-bg-deep);
+}
+
+#gjs .gjs-sm-property .gjs-field input,
+#gjs .gjs-sm-property .gjs-field select,
+#gjs .gjs-sm-property .gjs-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    color: var(--editor-panel-text);
+}

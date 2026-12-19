@@ -1140,6 +1140,13 @@ function initGrapesJS() {
         colorPicker: { appendTo: 'parent' }
     });
 
+    // Mismos botones de panel que el builder: Bootstrap Icons local y panel de
+    // Bloques abierto al entrar (sin esto solo se veía el gestor de estilos
+    // vacío y no había icono visible para abrir bloques, capas o propiedades).
+    if (typeof EditorKit.enhancePanels === 'function') {
+        EditorKit.enhancePanels(gjsEditor);
+    }
+
     // El lienzo se pinta como el sitio publicado: `data-bs-theme` y `public-site`
     // dentro del iframe. Sin esto la plantilla se veía en claro y sin los colores
     // de Configuración. El cromo del editor no se toca.

@@ -155,6 +155,82 @@ window.EditorKit = (function () {
     }
 
     /**
+     * Botones propios de los paneles de GrapesJS y el icono local que los pinta.
+     *
+     * GrapesJS crea sus botones con clases `fa fa-*` y espera que la hoja de
+     * Font Awesome las pinte. Aquí se carga `cssIcons: ''` para no pedir nada a
+     * un CDN, así que sin esta traducción los botones quedaban como `<span>`
+     * vacíos: el panel de Bloques, Capas, Estilos y Propiedades existía y
+     * funcionaba, pero no había forma visible de abrirlo. La aplicación ya usa
+     * Bootstrap Icons en local, de modo que se reutiliza esa misma fuente.
+     *
+     * @type {Array<{panel: string, id: string, icono: string, titulo: string}>}
+     */
+    var PANEL_BUTTONS = [
+        { panel: 'views', id: 'open-blocks', icono: 'bi-grid-3x3-gap', titulo: 'Bloques' },
+        { panel: 'views', id: 'open-layers', icono: 'bi-layers', titulo: 'Capas' },
+        { panel: 'views', id: 'open-sm', icono: 'bi-palette', titulo: 'Estilos' },
+        { panel: 'views', id: 'open-tm', icono: 'bi-sliders', titulo: 'Propiedades' },
+        { panel: 'options', id: 'sw-visibility', icono: 'bi-eye', titulo: 'Contorno de componentes' },
+        { panel: 'options', id: 'preview', icono: 'bi-play-circle', titulo: 'Vista previa' },
+        { panel: 'options', id: 'fullscreen', icono: 'bi-arrows-fullscreen', titulo: 'Pantalla completa' },
+        { panel: 'options', id: 'export-template', icono: 'bi-code-slash', titulo: 'Exportar HTML' }
+    ];
+
+    /**
+     * Traduce los botones de los paneles de GrapesJS a Bootstrap Icons locales
+     * y deja abierto el panel de Bloques al arrancar.
+     *
+     * Los iconos de GrapesJS son `<span class="fa fa-…">`. Sin la hoja de Font
+     * Awesome (que aquí no se carga) no tienen ni glifo ni texto accesible. Se
+     * sustituye la clase por la de Bootstrap Icons y se añaden `title` y
+     * `aria-label` en español; el comando asociado a cada botón no cambia.
+     *
+     * El panel de Bloques se abre pulsando su propio botón, igual que haría la
+     * persona usuaria: así se activa la pestaña y se ocultan las demás vistas.
+     * Nunca se pulsa dos veces, para no cerrarlo.
+     *
+     * @param {object} editor Instancia de GrapesJS ya inicializada
+     * @returns {void}
+     */
+    function enhancePanels(editor) {
+        if (!editor || !editor.Panels || typeof editor.Panels.getButton !== 'function') {
+            return;
+        }
+
+        PANEL_BUTTONS.forEach(function (definicion) {
+            var boton = editor.Panels.getButton(definicion.panel, definicion.id);
+
+            if (!boton || typeof boton.set !== 'function') {
+                return;
+            }
+
+            boton.set('className', 'bi ' + definicion.icono);
+
+            var atributos = Object.assign({}, boton.get('attributes') || {});
+            atributos.title = definicion.titulo;
+            atributos['aria-label'] = definicion.titulo;
+            boton.set('attributes', atributos);
+        });
+
+        var abrirBloques = function () {
+            var boton = document.querySelector('.gjs-pn-views .gjs-pn-btn[aria-label="Bloques"]');
+
+            if (!boton || (boton.className || '').indexOf('gjs-pn-active') !== -1) {
+                return false;
+            }
+
+            boton.click();
+
+            return true;
+        };
+
+        if (!abrirBloques() && typeof editor.onReady === 'function') {
+            editor.onReady(abrirBloques);
+        }
+    }
+
+    /**
      * Escapa un valor para meterlo entre comillas dobles en un atributo.
      *
      * @param {string} valor Texto a escapar
@@ -526,6 +602,8 @@ window.EditorKit = (function () {
         canvasStyles: canvasStyles,
         applyCanvasContext: applyCanvasContext,
         attachCanvasContext: attachCanvasContext,
+        PANEL_BUTTONS: PANEL_BUTTONS,
+        enhancePanels: enhancePanels,
         previewDocument: previewDocument
     };
 })();

@@ -186,6 +186,12 @@ require VIEWS_PATH . '/partials/editor-assets-head.php';
         },
     });
 
+    // Botones de panel con Bootstrap Icons local y panel de Bloques visible al
+    // entrar: el mismo arreglo que en el builder de páginas y el de plantillas.
+    if (typeof kit.enhancePanels === 'function') {
+        kit.enhancePanels(window.gjsEditor);
+    }
+
     // El lienzo se pinta como el sitio publicado: tema y ámbito dentro del
     // iframe. El pie se ve con los colores reales antes de publicarlo.
     // Con guardia: una copia antigua de EditorKit en caché no debe dejar el
