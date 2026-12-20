@@ -27,16 +27,19 @@ class BackupService
             $filename = 'backup_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4));
             $fullPath = self::backupsPath() . '/' . $filename . '.sql.gz';
             $ext = 'sql.gz';
+            $warnings = [];
 
             if ($type === 'files') {
                 $fullPath = self::backupFiles($filename);
                 $ext = 'zip';
             } elseif ($type === 'database') {
-                self::backupDatabase($fullPath);
+                $dbResult = self::backupDatabase($fullPath);
+                $warnings = $dbResult['warnings'] ?? [];
             } else {
                 // full: BD + archivos
                 $dbPath = self::backupsPath() . '/' . $filename . '_db.sql.gz';
-                self::backupDatabase($dbPath);
+                $dbResult = self::backupDatabase($dbPath);
+                $warnings = $dbResult['warnings'] ?? [];
                 $filesZip = self::backupFiles($filename . '_files');
                 
                 // Combinar en un único zip si ZipArchive está disponible
@@ -68,7 +71,7 @@ class BackupService
                 [$filename . '.' . $ext, $relPath, $size, $id]
             );
 
-            return ['id' => $id, 'path' => $relPath, 'size' => $size];
+            return ['id' => $id, 'path' => $relPath, 'size' => $size, 'warnings' => $warnings];
         } catch (\Throwable $e) {
             Database::execute(
                 "UPDATE backups SET status = 'failed', error_message = ?, completed_at = NOW() WHERE id = ?",
@@ -112,63 +115,19 @@ class BackupService
         ];
     }
 
-    private static function backupDatabase(string $path): void
+    /**
+     * Delegado en DatabaseBackupService: volcado lógico portable (tablas,
+     * datos y, si hay privilegios, vistas/triggers/rutinas).
+     *
+     * @return array<string, mixed> Metadatos del volcado (incluye warnings)
+     */
+    private static function backupDatabase(string $path): array
     {
-        // Usa la constante CONFIG_PATH
-        $cfg = require CONFIG_PATH . '/database.php';
-        $pdo = Database::connection();
-
-        $sql = "-- PePiuoX Editor Backup\n";
-        $sql .= "-- Generated: " . date('Y-m-d H:i:s') . "\n\n";
-        $sql .= "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n";
-
-        // Solo TABLAS BASE. `SHOW TABLES` incluye las vistas, y sobre una vista
-        // `SHOW CREATE TABLE` exige el privilegio SHOW VIEW, que la cuenta de la
-        // aplicación no tiene —ni debe tener—: la copia fallaba entera con
-        // «SHOW VIEW command denied» por culpa de `daily_summary`.
-        //
-        // Las vistas no se pierden: son esquema, no datos, y se recrean con las
-        // migraciones. Se avisa en lugar de callarlo.
-        $tablas = $pdo->query("SHOW FULL TABLES")->fetchAll(\PDO::FETCH_NUM);
-        $omitidas = [];
-
-        foreach ($tablas as $fila) {
-            $tabla = (string) $fila[0];
-            $tipo = strtoupper((string) ($fila[1] ?? 'BASE TABLE'));
-
-            if ($tipo !== 'BASE TABLE') {
-                $omitidas[] = $tabla;
-                continue;
-            }
-
-            $create = $pdo->query("SHOW CREATE TABLE `$tabla`")->fetch(\PDO::FETCH_ASSOC);
-            $sql .= "DROP TABLE IF EXISTS `$tabla`;\n";
-            $sql .= $create['Create Table'] . ";\n\n";
-
-            $rows = $pdo->query("SELECT * FROM `$tabla`")->fetchAll(\PDO::FETCH_ASSOC);
-            if ($rows) {
-                foreach ($rows as $row) {
-                    $values = [];
-                    foreach ($row as $v) {
-                        $values[] = $v === null ? 'NULL' : $pdo->quote((string) $v);
-                    }
-                    $sql .= "INSERT INTO `$tabla` VALUES (" . implode(',', $values) . ");\n";
-                }
-                $sql .= "\n";
-            }
+        $result = DatabaseBackupService::create($path);
+        foreach (($result['warnings'] ?? []) as $warning) {
+            error_log('[Backup] ' . $warning);
         }
-
-        if ($omitidas !== []) {
-            $sql .= "-- Vistas no incluidas en la copia (son esquema, no datos):\n";
-            foreach ($omitidas as $vista) {
-                $sql .= "--   $vista\n";
-            }
-        }
-        $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
-
-        $gz = gzopen($path, 'wb9');
-        gzwrite($gz, $sql);
-        gzclose($gz);
+        return $result;
     }
 
     private static function backupFiles(string $filename): string
@@ -262,20 +221,15 @@ class BackupService
         if (!$sql) return false;
 
         $pdo = Database::connection();
-        $pdo->beginTransaction();
-        try {
-            $statements = array_filter(array_map('trim', explode(";\n", $sql)));
-            foreach ($statements as $stmt) {
-                if ($stmt && !str_starts_with($stmt, '--') && !str_starts_with($stmt, 'SET ')) {
-                    $pdo->exec($stmt);
-                }
+        // El separador entiende cadenas, comentarios, DELIMITER y rutinas.
+        // Las sentencias DDL hacen commit implícito, así que no se envuelve todo
+        // en una transacción que PDO creería activa y ya no lo estaría.
+        foreach (SqlScriptService::split($sql) as $stmt) {
+            if (trim($stmt) !== '') {
+                $pdo->exec($stmt);
             }
-            $pdo->commit();
-            return true;
-        } catch (\Throwable $e) {
-            $pdo->rollBack();
-            throw $e;
         }
+        return true;
     }
 
     public static function stats(): array

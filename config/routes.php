@@ -519,6 +519,10 @@ $router->post('/admin/collaboration/{id}/send-message', [App\Controllers\Collabo
 $router->get('/admin/collaboration/{id}/messages', [App\Controllers\CollaborationController::class, 'getMessages'], $auth);
 $router->get('/admin/collaboration/{id}/stats', [App\Controllers\CollaborationController::class, 'stats'], $auth);
 
+// ── 3.28. Actualizaciones de la plataforma (solo Super admin) ────
+$router->get('/admin/updates', [App\Controllers\UpdatesController::class, 'index'], $auth);
+$router->post('/admin/updates/run', [App\Controllers\UpdatesController::class, 'run'], $auth);
+
 // ═══════════════════════════════════════════════════════════════════
 // 4. CATCH-ALL (SIEMPRE AL FINAL)
 // ═══════════════════════════════════════════════════════════════════

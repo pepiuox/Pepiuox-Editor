@@ -136,6 +136,7 @@ $arboles = [
     '01-TOOLS/bootstrap',
     '01-TOOLS/despliegue',
     '01-TOOLS/mantenimiento',
+    'bin',
 ];
 
 $sueltos = [

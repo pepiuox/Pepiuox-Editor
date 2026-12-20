@@ -22,6 +22,9 @@ class BackupsController
             AuditService::log(Auth::id(), 'backup_created', "Backup creado: $type (ID {$result['id']})", 'backups');
             NotificationService::notify(Auth::id(), 'success', 'Backup creado', "Se generó un backup $type correctamente.", url('admin/backups'), 'check-circle');
             Session::flash('flash.success', 'Backup creado correctamente.');
+            foreach (($result['warnings'] ?? []) as $warning) {
+                Session::flash('flash.info', 'Aviso del backup: ' . $warning);
+            }
         } catch (\Throwable $e) {
             AuditService::log(Auth::id(), 'backup_failed', 'Error: ' . $e->getMessage(), 'backups');
             Session::flash('flash.error', 'Error al crear backup: ' . $e->getMessage());

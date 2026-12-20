@@ -54,6 +54,7 @@ use App\Controllers\TemplatesController;
 use App\Controllers\TranslationsController;
 use App\Controllers\TrustedDevicesController;
 use App\Controllers\TwoFactorController;
+use App\Controllers\UpdatesController;
 use App\Controllers\UsersController;
 use App\Controllers\VersionsController;
 
@@ -307,4 +308,8 @@ return [
     CollaborationController::class . '::sendMessage'    => 'collaboration.use',
     CollaborationController::class . '::getMessages'    => 'collaboration.use',
     CollaborationController::class . '::stats'          => 'collaboration.use',
+
+    // ── Actualizaciones: solo lo concede el bypass de Super admin ────
+    UpdatesController::class . '::index' => 'updates.manage',
+    UpdatesController::class . '::run'   => 'updates.manage',
 ];

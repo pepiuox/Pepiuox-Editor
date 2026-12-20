@@ -37,7 +37,7 @@ $fmtSize = fn($b) => $b < 1024 ? $b.' B' : ($b < 1048576 ? round($b/1024,1).' KB
           <?= csrf_field() ?> <!-- HELPER LIMPIO -->
           <select name="type" class="form-select form-select-sm" style="width:auto">
             <option value="full">Completo (BD + archivos)</option>
-            <option value="database">Solo BD</option>
+            <option value="database">Solo BD (volcado SQL.gz portable)</option>
             <option value="files">Solo archivos</option>
           </select>
           <button class="btn btn-primary btn-sm"><i class="bi bi-plus"></i> Crear ahora</button>
@@ -115,6 +115,10 @@ $fmtSize = fn($b) => $b < 1024 ? $b.' B' : ($b < 1048576 ? round($b/1024,1).' KB
           <div class="code-header"><span>Ejemplo de comando Cron</span></div>
           <pre style="font-size:.7rem;word-break:break-all">0 2 * * * curl -s "<?= e(url('cron/backup?token=' . (require CONFIG_PATH . '/config.php')['cron_token'])) ?>"</pre>
         </div>
+        <p class="text-muted text-small mt-3 mb-0">
+          Backup de base de datos por consola:
+          <code>php bin/db-backup.php</code>. Genera un <code>.sql.gz</code> en <code>storage/backups/</code>.
+        </p>
       </div>
     </div>
   </div>

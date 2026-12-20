@@ -165,6 +165,13 @@ if (isset($current['id'])) {
     </a>
     <?php endif; ?>
 
+    <?php if (($current['role'] ?? '') === 'Super admin'): ?>
+    <a class="nav-link <?= is_active('/admin/updates', 'active') ?>" href="<?= url('admin/updates') ?>">
+      <i class="bi bi-arrow-repeat"></i>
+      <span>Actualizaciones</span>
+    </a>
+    <?php endif; ?>
+
     <?php if (!isset($current['id']) || can('backups.manage')): ?>
     <a class="nav-link <?= is_active('/admin/backups', 'active') ?>" href="<?= url('admin/backups') ?>">
       <i class="bi bi-archive"></i>

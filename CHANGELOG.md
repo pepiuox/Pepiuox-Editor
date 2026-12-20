@@ -10,6 +10,59 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Añadido
 
+- **Módulo de backup lógico de base de datos (web y CLI).** Nuevo
+  `app/Services/DatabaseBackupService.php`: volcado SQL `.sql.gz` portable sin
+  `mysqldump`, con transacción de lectura, escritura atómica `.tmp` → destino,
+  `CREATE TABLE` + `INSERT` de todas las tablas base, y vistas, triggers,
+  funciones y procedimientos si la cuenta MySQL tiene privilegios para leerlos
+  (si no, se omiten con aviso, nunca rompen el backup). Devuelve tamaño,
+  SHA-256, tablas, filas, objetos y avisos.
+  - **Web:** `BackupService::create('database'|'full')` delega el volcado en el
+    nuevo servicio; la pantalla **Backups** mantiene la opción «Solo BD» y
+    muestra los avisos por flash. La restauración usa `SqlScriptService::split`
+    para entender `DELIMITER ;;` y los triggers/rutinas.
+  - **CLI:** `php bin/db-backup.php [--output=DIR] [--keep=N] [--json]`.
+    `--keep=N` rota los backups `db_*.sql.gz` del directorio de salida.
+  - Verificado: `tests/backup/database-backup-test.php` → **16/16** (dos bases
+    temporales: volcado y restauración de tabla, vista, trigger, comillas,
+    punto y coma, saltos de línea, NULL, decimales y Unicode). Volcado real por
+    CLI: 53 tablas, 638 filas, 89,8 KB; vistas/triggers omitidos con aviso
+    porque la cuenta de la aplicación tiene permisos mínimos. Ficha:
+    `02-DOCS/wiki/ftd/backup-base-de-datos.md`.
+- **Módulo de instalación web y CLI.** `InstallerService` y `SqlScriptService`
+  concentran la instalación: requisitos reales de escritura, creación o
+  reutilización de la base, importación de `db/install/initial_database.sql`
+  (817 sentencias; soporta `DELIMITER`, triggers, funciones, procedimientos,
+  vistas y comentarios ejecutables), creación del primer Super admin con
+  `password_hash`, escritura de `01-TOOLS/mysql/.env` con permisos 0600 y
+  `APP_KEY`/`CRON_TOKEN` si faltan, registro de versión y `storage/.installed`.
+  - **CLI:** `php bin/install.php` con opciones o preguntas interactivas
+    (`--help`, `--status`, `--yes`, `--db-*`, `--site-url`, `--admin-*`).
+  - **Web:** `/install.php` mantiene token de un solo uso (`--make-token` o
+    `INSTALL_TOKEN`), permiso remoto (`--allow-remote` o
+    `INSTALL_ALLOW_REMOTE=1`), límite de intentos y autodesactivación 410.
+    El formulario añade URL pública y datos del Super admin.
+- **Módulo de actualización versionada, solo Super admin.**
+  `UpdateService` compara `config/config.php → app_version` con la versión
+  registrada en `settings` (`group=system`). Aplica las migraciones
+  `db/migrations/*.up.sql` pendientes en orden con códigos idempotentes,
+  registra cada una al terminar y no avanza la versión si una falla; no ejecuta
+  `.down.sql` ni descarga código. `.up.sql` nuevos se aplican en el siguiente
+  despliegue.
+  - **Web:** `GET /admin/updates` y `POST /admin/updates/run`; enlace
+    «Actualizaciones» en el sidebar solo para `Super admin`. El controlador
+    exige rol de sesión y rol real en base de datos `Super admin`, además del
+    permiso `updates.manage`; el POST exige CSRF y registra en `audit_logs`.
+    Formulario opcional de credenciales MySQL con permiso de esquema, usadas
+    solo en esa petición.
+  - **CLI:** `php bin/update.php --super-admin=USUARIO_O_CORREO [--dry-run|--yes|--adopt]`;
+    exige un Super admin activo en base de datos; `--status` es solo lectura.
+  - Verificado en base temporal aislada: instalación completa, 7 migraciones
+    marcadas, actualización 1.1.1 → 1.1.2 con migración nueva, idempotencia y
+    fallo de migración defectuosa sin registro. `tests/instalacion/instalador-updater-test.php`
+    → 26/26. Acceso web: Super admin 200; rol no Super admin 403 en GET y POST.
+  - `01-TOOLS/despliegue/build-backup.php` incluye `bin/` en el paquete.
+  - Ficha: `02-DOCS/wiki/ftd/instalador-web-cli-y-actualizador.md`.
 - **Builder y plantillas arrancan con los paneles cerrados y se abren desde
   botones con nombre en la barra superior.** Antes `builderLeft` y `rightPanel`
   nacían abiertos y ocupaban 280 + 340 px de entrada; además había botones
