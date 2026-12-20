@@ -58,39 +58,75 @@ $tabs = [
     'css'      => ['label' => 'CSS personalizado',   'icon' => 'bi-code-slash'],
     'preview'  => ['label' => 'Vista previa',        'icon' => 'bi-eyeglasses'],
 ];
+
+/**
+ * Las mismas pestañas, agrupadas por ámbito para que la navegación no sea una
+ * fila larga que desborda la tarjeta. Cada grupo se pinta como una cuadrícula
+ * que se reparte el ancho disponible y envuelve en pantallas estrechas.
+ */
+$tabGroups = [
+    'sistema' => [
+        'label' => 'Sistema',
+        'hint'  => 'Ajustes generales del sitio, SEO, caché y correo saliente.',
+        'icon'  => 'bi-sliders',
+        'tabs'  => ['general', 'seo', 'cache', 'mail'],
+    ],
+    'web' => [
+        'label' => 'Web pública',
+        'hint'  => 'Identidad visual, logotipos, favicon, temas, colores, CSS propio y vista previa.',
+        'icon'  => 'bi-globe2',
+        'tabs'  => ['identity', 'logos', 'favicon', 'themes', 'colors', 'css', 'preview'],
+    ],
+];
 ?>
 
 <div class="card">
-  <div class="card-header">
-    <h3><i class="bi bi-gear"></i> Configuración del Sistema</h3>
-    <p class="form-text mb-0">
-      La personalización visual afecta <strong>solo a la web pública</strong>. El panel de administración conserva su diseño.
-    </p>
-    <a class="btn btn-sm btn-outline-primary" href="<?= url('admin/settings/landing') ?>">
-      <i class="bi bi-window-sidebar"></i> Editar la portada
-    </a>
-    <a class="btn btn-sm btn-outline-primary" href="<?= url('admin/settings/footer') ?>">
-      <i class="bi bi-layout-three-columns"></i> Editar el pie
-    </a>
+  <div class="card-header ppf-settings-header">
+    <div class="ppf-header-text">
+      <h3><i class="bi bi-gear"></i> Configuración del Sistema</h3>
+      <p class="form-text mb-0">
+        La personalización visual afecta <strong>solo a la web pública</strong>. El panel de administración conserva su diseño.
+      </p>
+    </div>
+    <div class="ppf-header-actions">
+      <a class="btn btn-sm btn-outline-primary" href="<?= url('admin/settings/landing') ?>">
+        <i class="bi bi-window-sidebar"></i> Editar la portada
+      </a>
+      <a class="btn btn-sm btn-outline-primary" href="<?= url('admin/settings/footer') ?>">
+        <i class="bi bi-layout-three-columns"></i> Editar el pie
+      </a>
+    </div>
   </div>
   <div class="card-body">
 
-    <!-- Pestañas de Navegación -->
-    <ul class="nav-tabs mb-4" role="tablist">
-      <?php foreach ($tabs as $id => $tab): ?>
-        <li role="presentation">
-          <button type="button"
-                  class="nav-link <?= $id === $activeTab ? 'active' : '' ?>"
-                  id="tabbtn-<?= e($id) ?>"
-                  data-tab="<?= e($id) ?>"
-                  role="tab"
-                  aria-selected="<?= $id === $activeTab ? 'true' : 'false' ?>"
-                  aria-controls="tab-<?= e($id) ?>">
-            <i class="bi <?= e($tab['icon']) ?>"></i> <?= e($tab['label']) ?>
-          </button>
-        </li>
+    <!-- Pestañas de Navegación: dos grupos por ámbito, en cuadrícula adaptable -->
+    <div class="nav-tabs ppf-tabs mb-4">
+      <?php foreach ($tabGroups as $groupKey => $group): ?>
+        <section class="ppf-tab-group" aria-labelledby="ppf-group-<?= e($groupKey) ?>">
+          <div class="ppf-tab-group-head">
+            <span class="ppf-tab-group-title" id="ppf-group-<?= e($groupKey) ?>">
+              <i class="bi <?= e($group['icon']) ?>" aria-hidden="true"></i><?= e($group['label']) ?>
+            </span>
+            <span class="ppf-tab-group-hint"><?= e($group['hint']) ?></span>
+          </div>
+          <div class="ppf-tab-list" role="tablist" aria-label="<?= e($group['label']) ?>">
+            <?php foreach ($group['tabs'] as $id): ?>
+              <?php $tab = $tabs[$id] ?? ['label' => $id, 'icon' => 'bi-circle']; ?>
+              <button type="button"
+                      class="nav-link ppf-tab <?= $id === $activeTab ? 'active' : '' ?>"
+                      id="tabbtn-<?= e($id) ?>"
+                      data-tab="<?= e($id) ?>"
+                      role="tab"
+                      aria-selected="<?= $id === $activeTab ? 'true' : 'false' ?>"
+                      aria-controls="tab-<?= e($id) ?>">
+                <span class="ppf-tab-icon" aria-hidden="true"><i class="bi <?= e($tab['icon']) ?>"></i></span>
+                <span class="ppf-tab-label"><?= e($tab['label']) ?></span>
+              </button>
+            <?php endforeach; ?>
+          </div>
+        </section>
       <?php endforeach; ?>
-    </ul>
+    </div>
 
     <!-- ══════════════════════════════════════════════════════════
          A · AJUSTES DEL SISTEMA (grupos general, seo, cache, mail)
@@ -497,11 +533,14 @@ $tabs = [
                   spellcheck="false"
                   placeholder=".public-site .hero { border-radius: 24px; }"><?= e((string) ($pub['custom_css'] ?? '')) ?></textarea>
         <small class="form-text">
-          Se carga <strong>solo</strong> en la web pública, después del tema. Tus reglas se acotan
-          automáticamente bajo <code>body.public-site</code>: escribir <code>.hero { }</code> aquí
-          produce <code>body.public-site .hero { }</code>, así que no pueden alcanzar al panel ni al
-          resto del documento. No se permite <code>@import</code>, <code>expression()</code>,
-          <code>javascript:</code> ni el carácter <code>&lt;</code>. Máximo 100 KB.
+          Se carga en la <strong>web pública</strong> y en el <strong>lienzo de GrapesJS</strong>
+          (que replica la web pública), después del tema. Tus reglas se acotan automáticamente bajo
+          <code>body.public-site</code>: escribir <code>.hero { }</code> aquí produce
+          <code>body.public-site .hero { }</code>, y <code>:root { --mi-color: … }</code> se aplica al
+          propio <code>body.public-site</code>. Así no pueden alcanzar al panel ni al resto del
+          documento. No se permite <code>@import</code>, <code>expression()</code>,
+          <code>javascript:</code> ni el carácter <code>&lt;</code>. Máximo 100 KB. Guarda y recarga
+          el builder para verlo en el lienzo.
         </small>
         <p class="ppf-css-status" id="ppfCssStatus" role="status" aria-live="polite"></p>
       </div>
@@ -623,6 +662,38 @@ $tabs = [
 .ppf-mock-btn{display:inline-block;padding:.25rem .7rem;border-radius:6px;background:var(--ppf-button,#00d4aa);color:var(--ppf-button-text,#0d1117);font-weight:600}
 .ppf-mock-footer{padding:.5rem .7rem;background:var(--ppf-bg-footer,#161b22);color:var(--ppf-text-muted,#8b949e)}
 .ppf-preview-frame{width:100%;height:420px;border:1px solid var(--border-color,#30363d);border-radius:10px;background:#fff}
+
+/* ═══ Cabecera de la tarjeta: título y descripción a la izquierda, acciones a
+   la derecha. Antes eran cuatro hijos sueltos del flex y el segundo botón caía
+   a una línea aparte debajo del título. ═══ */
+.ppf-settings-header{align-items:flex-start;gap:1rem}
+.ppf-header-text{flex:1 1 360px;min-width:0}
+.ppf-header-actions{display:flex;flex-wrap:wrap;gap:.5rem;flex:0 1 auto}
+
+/* ═══ Pestañas agrupadas ═══
+   Dos bloques (Sistema / Web pública). Dentro de cada uno, una cuadrícula
+   `auto-fit`: reparte el ancho entre las pestañas de ese grupo y envuelve sola
+   cuando no caben. Se acabó la fila única que empujaba CSS y Vista previa
+   fuera de la tarjeta. Todo con prefijo ppf- y ámbito de esta vista. */
+.ppf-tabs.nav-tabs{display:flex;flex-direction:column;gap:.9rem;border-bottom:0;margin-bottom:1.5rem !important}
+.ppf-tab-group{display:flex;flex-direction:column;gap:.6rem;padding:.85rem;border:1px solid var(--border-color,var(--border,#30363d));border-radius:12px;background:rgba(255,255,255,.018)}
+.ppf-tab-group-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .75rem;padding:.05rem .15rem}
+.ppf-tab-group-title{display:inline-flex;align-items:center;gap:.4rem;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary,#c9d1d9)}
+.ppf-tab-group-title i{font-size:.9rem;color:var(--accent,#00d4aa)}
+.ppf-tab-group-hint{font-size:.75rem;line-height:1.35;color:var(--text-muted,#8b949e)}
+.ppf-tab-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:.5rem}
+.ppf-tabs.nav-tabs .ppf-tab{display:flex;align-items:center;justify-content:flex-start;gap:.45rem;width:100%;min-height:48px;margin:0;padding:.5rem .5rem;border:1px solid var(--border-color,var(--border,#30363d));border-radius:9px;background:var(--bg-card,var(--bg-card-2,#161b22));color:var(--text-muted,#8b949e);font-family:inherit;font-size:.8rem;font-weight:600;line-height:1.25;text-align:left;white-space:normal;transition:border-color .15s ease,background-color .15s ease,color .15s ease,box-shadow .15s ease}
+.ppf-tab-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border-radius:7px;background:rgba(139,148,158,.10);color:inherit;font-size:.9rem;transition:background-color .15s ease,color .15s ease}
+.ppf-tab-label{min-width:0;overflow-wrap:normal;word-break:normal;hyphens:none}
+.ppf-tabs.nav-tabs .ppf-tab:hover{border-color:var(--accent,#00d4aa);background:var(--bg-hover,var(--bg-card-2,#1c2333));color:var(--text-main,var(--text,#e6edf3))}
+.ppf-tabs.nav-tabs .ppf-tab:focus-visible{outline:2px solid var(--accent,#00d4aa);outline-offset:2px}
+.ppf-tabs.nav-tabs .ppf-tab.active{border-color:var(--accent,#00d4aa);background:rgba(0,212,170,.10);color:var(--accent,#00d4aa);box-shadow:inset 0 0 0 1px rgba(0,212,170,.18)}
+.ppf-tabs.nav-tabs .ppf-tab.active .ppf-tab-icon{background:rgba(0,212,170,.18);color:var(--accent,#00d4aa)}
+@media (max-width:575px){
+  .ppf-tab-group{padding:.65rem}
+  .ppf-tab-list{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+  .ppf-tabs.nav-tabs .ppf-tab{min-height:46px;padding:.45rem .55rem;font-size:.78rem}
+}
 </style>
 
 <script src="<?= asset('js/settings-public.js') ?>" defer></script>

@@ -129,6 +129,21 @@ check('lista de selectores se prefija entera', substr_count($scopedList, 'body.p
 $scopedKeyframes = PublicThemeService::scopeCss('@keyframes giro{from{opacity:0}to{opacity:1}}');
 check('@keyframes no se prefija', str_starts_with($scopedKeyframes, '@keyframes giro'), $scopedKeyframes);
 check('CSS ya acotado no se duplica', str_starts_with(PublicThemeService::scopeCss('body.public-site .x{a:1}'), 'body.public-site .x'));
+$scopedCommentRoot = PublicThemeService::scopeCss("/* variables */\n:root{--x:1}");
+check('un comentario antes de :root no impide aplicar las variables',
+    str_contains($scopedCommentRoot, "/* variables */\nbody.public-site{--x:1}")
+    && !str_contains($scopedCommentRoot, 'body.public-site :root'),
+    $scopedCommentRoot);
+$scopedCommentMedia = PublicThemeService::scopeCss("/* responsive */\n@media (max-width: 600px){.hero{color:red}}");
+check('un comentario antes de @media no desactiva la regla',
+    str_contains($scopedCommentMedia, '@media (max-width: 600px)')
+    && str_contains($scopedCommentMedia, 'body.public-site .hero'),
+    $scopedCommentMedia);
+$scopedCommentList = PublicThemeService::scopeCss('h1, /* título */ h2 { margin: 0 }');
+check('un comentario dentro de una lista de selectores no se cuela en el selector',
+    substr_count($scopedCommentList, 'body.public-site') === 2
+    && !str_contains($scopedCommentList, '/* título */ h2'),
+    $scopedCommentList);
 
 echo "\n== 6. Sanitizador de SVG ==\n";
 $malicious = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
@@ -346,4 +361,3 @@ check('sin CSS personalizado guardado', PublicThemeService::get('custom_css') ==
 echo "\n─────────────────────────────────────────\n";
 printf("Resultado: %d pasan, %d fallan\n", $passed, $failed);
 exit($failed === 0 ? 0 : 1);
-

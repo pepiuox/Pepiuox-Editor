@@ -229,6 +229,34 @@ body.builder-body {
     cursor: not-allowed;
 }
 
+.topbar-panels {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-right: 0.6rem;
+    border-right: 1px solid var(--builder-border);
+}
+
+.btn-builder.panel-toggle {
+    padding: 0.45rem 0.7rem;
+}
+
+.btn-builder.panel-toggle .bi {
+    font-size: 0.95rem;
+}
+
+.btn-builder.panel-toggle.active {
+    background: rgba(0, 212, 170, 0.12);
+    color: var(--builder-accent);
+    border-color: var(--builder-accent);
+    box-shadow: inset 0 0 0 1px rgba(0, 212, 170, 0.18);
+}
+
+.btn-builder.panel-toggle:focus-visible {
+    outline: 2px solid var(--builder-accent);
+    outline-offset: 2px;
+}
+
 .btn-toggle-left {
     position: relative;
 }
@@ -1221,6 +1249,11 @@ body.builder-body {
         --builder-left-w: 240px;
         --builder-right-w: 300px;
     }
+    .topbar-center { display: none; }
+    .builder-topbar { gap: 0.5rem; }
+    .topbar-right { gap: 0.4rem; }
+    .topbar-panels { gap: 0.3rem; padding-right: 0.4rem; }
+    .btn-builder.panel-toggle { padding: 0.4rem 0.55rem; font-size: 0.8rem; }
 }
 
 @media (max-width: 992px) {
@@ -1231,6 +1264,8 @@ body.builder-body {
 }
 
 @media (max-width: 768px) {
+    .builder-topbar { overflow-x: auto; justify-content: flex-start; }
+    .topbar-left, .topbar-right { flex-shrink: 0; }
     .builder-left, .right-panel {
         position: absolute;
         top: 0;
@@ -1245,6 +1280,7 @@ body.builder-body {
         right: 0;
     }
     .btn-label { display: none; }
+    .panel-toggle .btn-label { display: inline; }
     .user-chip-mini span { display: none; }
 }
 </style>
@@ -1260,11 +1296,6 @@ TOPBAR DEL BUILDER
             <i class="bi bi-arrow-left"></i>
         </a>
 
-        <!-- ═══ 🆕 BOTÓN TOGGLE SIDEBAR IZQUIERDO ═══ -->
-        <button class="btn-builder btn-ghost btn-toggle-left active" onclick="toggleLeftSidebar()" title="Mostrar/ocultar panel izquierdo">
-            <i class="bi bi-layout-sidebar-inset"></i>
-        </button>
-
         <div class="page-title-display">
             <i class="bi bi-file-earmark-richtext"></i>
             <span id="displayTitle"><?= e($page['title']) ?></span>
@@ -1277,6 +1308,30 @@ TOPBAR DEL BUILDER
     </div>
 
     <div class="topbar-right">
+        <!-- Paneles del editor: se abren solo al pulsar su botón. -->
+        <div class="topbar-panels" role="group" aria-label="Paneles del editor">
+            <button type="button" class="btn-builder btn-ghost panel-toggle" data-panel-toggle="tools"
+                    aria-controls="builderLeft" aria-expanded="false"
+                    onclick="toggleLeftSidebar()" title="Mostrar u ocultar Herramientas">
+                <i class="bi bi-tools" aria-hidden="true"></i><span class="btn-label">Herramientas</span>
+            </button>
+            <button type="button" class="btn-builder btn-ghost panel-toggle" data-panel-toggle="config"
+                    aria-controls="rightPanel" aria-expanded="false"
+                    onclick="toggleRightPanel('config')" title="Mostrar u ocultar Configuración">
+                <i class="bi bi-gear" aria-hidden="true"></i><span class="btn-label">Configuración</span>
+            </button>
+            <button type="button" class="btn-builder btn-ghost panel-toggle" data-panel-toggle="seo"
+                    aria-controls="rightPanel" aria-expanded="false"
+                    onclick="toggleRightPanel('seo')" title="Mostrar u ocultar SEO">
+                <i class="bi bi-search" aria-hidden="true"></i><span class="btn-label">SEO</span>
+            </button>
+            <button type="button" class="btn-builder btn-ghost panel-toggle" data-panel-toggle="comments"
+                    aria-controls="rightPanel" aria-expanded="false"
+                    onclick="toggleRightPanel('comments')" title="Mostrar u ocultar Comentarios">
+                <i class="bi bi-chat-dots" aria-hidden="true"></i><span class="btn-label">Comentarios</span>
+            </button>
+        </div>
+
         <button class="btn-builder btn-ghost" onclick="reloadAssets()" title="Recargar assets">
             <i class="bi bi-arrow-clockwise"></i>
         </button>
@@ -1289,11 +1344,6 @@ TOPBAR DEL BUILDER
         <button class="btn-builder btn-primary" onclick="savePage()" id="saveBtn">
             <i class="bi bi-save"></i>
             <span class="btn-label">Guardar</span>
-        </button>
-
-        <!-- ═══ 🆕 BOTÓN TOGGLE PANEL DERECHO ═══ -->
-        <button class="btn-builder btn-ghost" onclick="toggleRightPanel()" title="Mostrar/ocultar configuración y comentarios">
-            <i class="bi bi-layout-sidebar-reverse"></i>
         </button>
 
         <div class="user-chip-mini">
@@ -1311,7 +1361,7 @@ LAYOUT PRINCIPAL
     <!-- ═══════════════════════════════════════════════════════════
     🆕 SIDEBAR IZQUIERDO (con toggle)
     ════════════════════════════════════════════════════════════ -->
-    <aside class="builder-left" id="builderLeft">
+    <aside class="builder-left collapsed" id="builderLeft" aria-hidden="true" inert>
         <div class="left-header">
             <h4><i class="bi bi-tools"></i> Herramientas</h4>
         </div>
@@ -1503,20 +1553,23 @@ LAYOUT PRINCIPAL
     <!-- ═══════════════════════════════════════════════════════════
     🆕 PANEL DERECHO UNIFICADO (Configuración + Comentarios)
     ════════════════════════════════════════════════════════════ -->
-    <aside class="right-panel" id="rightPanel">
+    <aside class="right-panel collapsed" id="rightPanel" aria-hidden="true" inert>
         <div class="right-header">
-            <h3 id="rightPanelTitle"><i class="bi bi-gear"></i> Panel</h3>
-            <button class="right-close" onclick="toggleRightPanel()">
+            <h3 id="rightPanelTitle"><i class="bi bi-gear"></i> Configuración</h3>
+            <button type="button" class="right-close" onclick="toggleRightPanel()" aria-label="Cerrar panel" title="Cerrar panel">
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
 
-        <!-- Pestañas: Configuración | Comentarios -->
-        <div class="right-tabs">
-            <button class="right-tab active" data-right-tab="config" onclick="switchRightTab('config')">
+        <!-- Pestañas: Configuración | SEO | Comentarios -->
+        <div class="right-tabs" role="tablist" aria-label="Panel de página">
+            <button type="button" class="right-tab active" data-right-tab="config" role="tab" aria-selected="true" aria-controls="rightPaneConfig" onclick="switchRightTab('config')">
                 <i class="bi bi-gear"></i> Configuración
             </button>
-            <button class="right-tab" data-right-tab="comments" onclick="switchRightTab('comments')">
+            <button type="button" class="right-tab" data-right-tab="seo" role="tab" aria-selected="false" aria-controls="rightPaneSeo" onclick="switchRightTab('seo')">
+                <i class="bi bi-search"></i> SEO
+            </button>
+            <button type="button" class="right-tab" data-right-tab="comments" role="tab" aria-selected="false" aria-controls="rightPaneComments" onclick="switchRightTab('comments')">
                 <i class="bi bi-chat-dots"></i> Comentarios
                 <span class="tab-badge" id="commentsCount" style="display:none">0</span>
             </button>
@@ -1524,7 +1577,7 @@ LAYOUT PRINCIPAL
 
         <div class="right-content">
             <!-- ═══ PESTAÑA: CONFIGURACIÓN ═══ -->
-            <div class="right-pane active" data-right-pane="config">
+            <div class="right-pane active" data-right-pane="config" id="rightPaneConfig" role="tabpanel">
                 <div class="config-section">
                     <label class="config-label">Título</label>
                     <input type="text" id="pageTitle" class="config-input"
@@ -1577,22 +1630,29 @@ LAYOUT PRINCIPAL
                     </div>
                 </div>
                 <?php endif; ?>
-                <hr class="config-divider">
-                <!-- SEO Rápido -->
+            </div>
+
+            <!-- ═══ PESTAÑA: SEO ═══ -->
+            <div class="right-pane" data-right-pane="seo" id="rightPaneSeo" role="tabpanel">
                 <div class="config-section">
-                    <label class="config-label"><i class="bi bi-search"></i> SEO</label>
+                    <label class="config-label" for="seoTitle"><i class="bi bi-search"></i> Meta title</label>
                     <input type="text" id="seoTitle" class="config-input"
-                           placeholder="Meta title"
+                           placeholder="Título para buscadores"
                            value="<?= e($seo['basic']['title'] ?? '') ?>"
                            maxlength="70">
-                    <textarea id="seoDescription" class="config-textarea" rows="2"
-                              placeholder="Meta description"
+                    <small class="config-help">Hasta 70 caracteres. Se guarda con la página.</small>
+                </div>
+                <div class="config-section">
+                    <label class="config-label" for="seoDescription">Meta description</label>
+                    <textarea id="seoDescription" class="config-textarea" rows="4"
+                              placeholder="Descripción para buscadores"
                               maxlength="160"><?= e($seo['basic']['description'] ?? '') ?></textarea>
+                    <small class="config-help">Hasta 160 caracteres.</small>
                 </div>
             </div>
 
             <!-- ═══ 🆕 PESTAÑA: COMENTARIOS ═══ -->
-            <div class="right-pane" data-right-pane="comments">
+            <div class="right-pane" data-right-pane="comments" id="rightPaneComments" role="tabpanel">
                 <!-- Toolbar de comentarios -->
                 <div class="comments-toolbar">
                     <button onclick="toggleCommentMode()" id="btnAddComment" title="Añadir comentario en el canvas">
@@ -1714,8 +1774,8 @@ let isSyncing = false;
 let isSaving = false;
 let isAutoSaving = false;
 let isDirty = false;
-let leftSidebarOpen = true;
-let rightPanelOpen = true;
+let leftSidebarOpen = false;
+let rightPanelOpen = false;
 let currentRightTab = 'config';
 let currentLeftTab = 'actions';
 let lastAutoSaveTime = null;
@@ -1760,15 +1820,29 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ═══════════════════════════════════════════════════════════════
-// 🆕 TOGGLE SIDEBAR IZQUIERDO
+// PANELES LATERALES: cerrados al abrir; cada botón de la barra superior
+// abre el suyo. Los botones llevan el nombre visible del panel.
 // ═══════════════════════════════════════════════════════════════
-function toggleLeftSidebar() {
-    leftSidebarOpen = !leftSidebarOpen;
-    var left = document.getElementById('builderLeft');
-    var btn = document.querySelector('.btn-toggle-left');
-    left.classList.toggle('collapsed', !leftSidebarOpen);
-    btn.classList.toggle('active', leftSidebarOpen);
 
+/**
+ * Refresca el estado visual y accesible de los botones de panel.
+ * `aria-expanded` indica si ese panel está abierto; `.active` lo pinta.
+ */
+function syncPanelButtons() {
+    document.querySelectorAll('[data-panel-toggle]').forEach(function(btn) {
+        var panel = btn.dataset.panelToggle;
+        var open = panel === 'tools'
+            ? leftSidebarOpen
+            : (rightPanelOpen && currentRightTab === panel);
+        btn.classList.toggle('active', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+}
+
+/**
+ * Refresca el lienzo y CodeMirror cuando cambia el ancho disponible.
+ */
+function refreshEditorsAfterPanel() {
     setTimeout(function() {
         if (gjsEditor) gjsEditor.Canvas.refresh();
         [cmHtml, cmCss, cmJs, cmPhp].forEach(function(cm) {
@@ -1777,42 +1851,86 @@ function toggleLeftSidebar() {
     }, 300);
 }
 
-// ═══════════════════════════════════════════════════════════════
-// 🆕 TOGGLE PANEL DERECHO
-// ═══════════════════════════════════════════════════════════════
-function toggleRightPanel() {
-    rightPanelOpen = !rightPanelOpen;
+/**
+ * Abre o cierra el panel de Herramientas.
+ *
+ * @param {boolean} [force] Estado deseado; sin argumento alterna.
+ */
+function toggleLeftSidebar(force) {
+    var next = typeof force === 'boolean' ? force : !leftSidebarOpen;
+    if (next === leftSidebarOpen) return;
+
+    leftSidebarOpen = next;
+    var left = document.getElementById('builderLeft');
+    left.classList.toggle('collapsed', !leftSidebarOpen);
+    left.setAttribute('aria-hidden', leftSidebarOpen ? 'false' : 'true');
+    left.toggleAttribute('inert', !leftSidebarOpen);
+    syncPanelButtons();
+    refreshEditorsAfterPanel();
+}
+
+/**
+ * Abre o cierra el panel derecho.
+ *
+ * - Con nombre de pestaña (`config`, `seo`, `comments`): si estaba cerrado lo
+ *   abre en esa pestaña; si ya estaba abierto en esa misma pestaña lo cierra;
+ *   si estaba en otra, cambia de pestaña sin cerrar.
+ * - Sin argumento: alterna el panel derecho en la pestaña actual. Lo usan la X
+ *   de la cabecera y la tecla Escape.
+ *
+ * @param {string} [tab] Pestaña destino: config, seo o comments.
+ */
+function toggleRightPanel(tab) {
+    var requested = typeof tab === 'string' ? tab : '';
+
+    if (requested !== '' && rightPanelOpen && currentRightTab === requested) {
+        rightPanelOpen = false;
+    } else {
+        rightPanelOpen = requested !== '' ? true : !rightPanelOpen;
+        if (requested !== '') {
+            switchRightTab(requested);
+        }
+    }
+
     var right = document.getElementById('rightPanel');
     right.classList.toggle('collapsed', !rightPanelOpen);
-
-    setTimeout(function() {
-        if (gjsEditor) gjsEditor.Canvas.refresh();
-        [cmHtml, cmCss, cmJs, cmPhp].forEach(function(cm) {
-            if (cm) cm.refresh();
-        });
-    }, 300);
+    right.setAttribute('aria-hidden', rightPanelOpen ? 'false' : 'true');
+    right.toggleAttribute('inert', !rightPanelOpen);
+    syncPanelButtons();
+    refreshEditorsAfterPanel();
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 🆕 PESTAÑAS DEL PANEL DERECHO
+// PESTAÑAS DEL PANEL DERECHO
 // ═══════════════════════════════════════════════════════════════
 function switchRightTab(tab) {
+    if (!document.querySelector('.right-pane[data-right-pane="' + tab + '"]')) {
+        tab = 'config';
+    }
     currentRightTab = tab;
 
     document.querySelectorAll('.right-tab').forEach(function(t) {
-        t.classList.toggle('active', t.dataset.rightTab === tab);
+        var active = t.dataset.rightTab === tab;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
     });
 
     document.querySelectorAll('.right-pane').forEach(function(p) {
-        p.classList.toggle('active', p.dataset.rightPane === tab);
+        var active = p.dataset.rightPane === tab;
+        p.classList.toggle('active', active);
+        p.hidden = !active;
     });
 
     var titleEl = document.getElementById('rightPanelTitle');
     if (tab === 'config') {
         titleEl.innerHTML = '<i class="bi bi-gear"></i> Configuración';
+    } else if (tab === 'seo') {
+        titleEl.innerHTML = '<i class="bi bi-search"></i> SEO';
     } else if (tab === 'comments') {
         titleEl.innerHTML = '<i class="bi bi-chat-dots"></i> Comentarios';
     }
+
+    syncPanelButtons();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2254,6 +2372,8 @@ function reorderComponentsInGrapesJS() {
 // BIND DE EVENTOS
 // ═══════════════════════════════════════════════════════════════
 function bindEvents() {
+    syncPanelButtons();
+
     document.addEventListener('keydown', function(e) {
         if ((e.ctrlKey || e.metaKey) && e.key === 's') {
             e.preventDefault();

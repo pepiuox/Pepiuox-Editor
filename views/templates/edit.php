@@ -222,6 +222,29 @@ body.builder-body {
 
 .btn-builder:disabled { opacity: 0.6; cursor: not-allowed; }
 
+.topbar-panels {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-right: 0.6rem;
+    border-right: 1px solid var(--builder-border);
+}
+
+.btn-builder.panel-toggle { padding: 0.45rem 0.7rem; }
+.btn-builder.panel-toggle .bi { font-size: 0.95rem; }
+
+.btn-builder.panel-toggle.active {
+    background: rgba(0, 212, 170, 0.12);
+    color: var(--builder-accent);
+    border-color: var(--builder-accent);
+    box-shadow: inset 0 0 0 1px rgba(0, 212, 170, 0.18);
+}
+
+.btn-builder.panel-toggle:focus-visible {
+    outline: 2px solid var(--builder-accent);
+    outline-offset: 2px;
+}
+
 .user-chip-mini {
     display: flex;
     align-items: center;
@@ -655,6 +678,11 @@ body.builder-body {
 /* ═══ RESPONSIVE ═══ */
 @media (max-width: 1200px) {
     :root { --builder-left-w: 240px; --builder-right-w: 300px; }
+    .topbar-center { display: none; }
+    .builder-topbar { gap: 0.5rem; }
+    .topbar-right { gap: 0.4rem; }
+    .topbar-panels { gap: 0.3rem; padding-right: 0.4rem; }
+    .btn-builder.panel-toggle { padding: 0.4rem 0.55rem; font-size: 0.8rem; }
 }
 
 @media (max-width: 992px) {
@@ -662,6 +690,8 @@ body.builder-body {
 }
 
 @media (max-width: 768px) {
+    .builder-topbar { overflow-x: auto; justify-content: flex-start; }
+    .topbar-left, .topbar-right { flex-shrink: 0; }
     .builder-left, .right-panel {
         position: absolute;
         top: var(--builder-topbar-h);
@@ -672,6 +702,7 @@ body.builder-body {
     .builder-left { left: 0; }
     .right-panel { right: 0; }
     .btn-label { display: none; }
+    .panel-toggle .btn-label { display: inline; }
     .user-chip-mini span { display: none; }
     .autosave-status { display: none; }
 }
@@ -693,10 +724,6 @@ body.builder-body {
             <i class="bi bi-arrow-left"></i>
         </a>
 
-        <button type="button" class="btn-builder btn-ghost active" id="toggleLeft" title="Mostrar/ocultar panel izquierdo">
-            <i class="bi bi-layout-sidebar-inset"></i>
-        </button>
-
         <div class="page-title-display">
             <i class="bi bi-layout-text-window"></i>
             <span id="displayName"><?= e($t['name'] !== '' ? $t['name'] : $pageTitle) ?></span>
@@ -714,6 +741,20 @@ body.builder-body {
     </div>
 
     <div class="topbar-right">
+        <!-- Paneles del editor: se abren solo al pulsar su botón. -->
+        <div class="topbar-panels" role="group" aria-label="Paneles del editor">
+            <button type="button" class="btn-builder btn-ghost panel-toggle" id="toggleLeft" data-panel-toggle="tools"
+                    aria-controls="builderLeft" aria-expanded="false"
+                    title="Mostrar u ocultar Herramientas">
+                <i class="bi bi-tools" aria-hidden="true"></i><span class="btn-label">Herramientas</span>
+            </button>
+            <button type="button" class="btn-builder btn-ghost panel-toggle" id="toggleRight" data-panel-toggle="config"
+                    aria-controls="rightPanel" aria-expanded="false"
+                    title="Mostrar u ocultar Configuración">
+                <i class="bi bi-gear" aria-hidden="true"></i><span class="btn-label">Configuración</span>
+            </button>
+        </div>
+
         <?php if (!$isNew): ?>
             <a href="<?= e($versionsUrl) ?>" class="btn-builder btn-ghost" title="Versiones de la plantilla">
                 <i class="bi bi-clock-history"></i><span class="btn-label">Versiones</span>
@@ -722,10 +763,6 @@ body.builder-body {
 
         <button type="button" class="btn-builder btn-primary" id="saveBtn">
             <i class="bi bi-save"></i><span class="btn-label">Guardar</span>
-        </button>
-
-        <button type="button" class="btn-builder btn-ghost" id="toggleRight" title="Mostrar/ocultar configuración">
-            <i class="bi bi-layout-sidebar-reverse"></i>
         </button>
 
         <div class="user-chip-mini">
@@ -739,7 +776,7 @@ body.builder-body {
 <div class="builder-main">
 
     <!-- ── Panel izquierdo: acciones y capas ── -->
-    <aside class="builder-left" id="builderLeft">
+    <aside class="builder-left collapsed" id="builderLeft" aria-hidden="true" inert>
         <div class="left-header">
             <h4><i class="bi bi-tools"></i> Herramientas</h4>
         </div>
@@ -874,10 +911,10 @@ body.builder-body {
     </div>
 
     <!-- ── Panel derecho: configuración ── -->
-    <aside class="right-panel" id="rightPanel">
+    <aside class="right-panel collapsed" id="rightPanel" aria-hidden="true" inert>
         <div class="right-header">
             <h3><i class="bi bi-gear"></i> Configuración</h3>
-            <button type="button" class="right-close" id="closeRight">
+            <button type="button" class="right-close" id="closeRight" aria-label="Cerrar panel" title="Cerrar panel">
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
@@ -1000,8 +1037,8 @@ let isSyncing = false;
 let isSaving = false;
 let isDirty = false;
 let syncTimer = null;
-let leftOpen = true;
-let rightOpen = true;
+let leftOpen = false;
+let rightOpen = false;
 
 const tabLabels = {
     visual: 'Editor visual', html: 'HTML', css: 'CSS', js: 'JavaScript', php: 'PHP'
@@ -1281,9 +1318,49 @@ function updateLayers() {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// PANELES LATERALES: cerrados al abrir; cada botón de la barra superior
+// abre el suyo. Los botones llevan el nombre visible del panel.
+// ═══════════════════════════════════════════════════════════════
+function syncPanelButtons() {
+    document.querySelectorAll('[data-panel-toggle]').forEach(function(btn) {
+        var open = btn.dataset.panelToggle === 'tools' ? leftOpen : rightOpen;
+        btn.classList.toggle('active', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+}
+
+/**
+ * Abre o cierra un panel lateral y refresca el editor tras la transición.
+ *
+ * @param {string}  kind 'tools' para Herramientas; cualquier otro valor, Configuración.
+ * @param {boolean} open Estado deseado.
+ */
+function setTemplatePanelOpen(kind, open) {
+    var isTools = kind === 'tools';
+    if (isTools) {
+        leftOpen = open;
+    } else {
+        rightOpen = open;
+    }
+
+    var panel = document.getElementById(isTools ? 'builderLeft' : 'rightPanel');
+    panel.classList.toggle('collapsed', !open);
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    panel.toggleAttribute('inert', !open);
+    syncPanelButtons();
+    refreshCanvas();
+}
+
+function toggleTemplatePanel(kind) {
+    setTemplatePanelOpen(kind, kind === 'tools' ? !leftOpen : !rightOpen);
+}
+
+// ═══════════════════════════════════════════════════════════════
 // EVENTOS
 // ═══════════════════════════════════════════════════════════════
 function bindEvents() {
+    syncPanelButtons();
+
     document.querySelectorAll('.editor-tab').forEach(function(tab) {
         tab.addEventListener('click', function() { switchTab(tab.dataset.tab); });
     });
@@ -1317,23 +1394,14 @@ function bindEvents() {
         });
     });
 
-    document.getElementById('toggleLeft').addEventListener('click', function() {
-        leftOpen = !leftOpen;
-        document.getElementById('builderLeft').classList.toggle('collapsed', !leftOpen);
-        this.classList.toggle('active', leftOpen);
-        refreshCanvas();
-    });
-
-    document.getElementById('toggleRight').addEventListener('click', function() {
-        rightOpen = !rightOpen;
-        document.getElementById('rightPanel').classList.toggle('collapsed', !rightOpen);
-        refreshCanvas();
+    document.querySelectorAll('[data-panel-toggle]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            toggleTemplatePanel(btn.dataset.panelToggle);
+        });
     });
 
     document.getElementById('closeRight').addEventListener('click', function() {
-        rightOpen = false;
-        document.getElementById('rightPanel').classList.add('collapsed');
-        refreshCanvas();
+        setTemplatePanelOpen('config', false);
     });
 
     const nameInput = document.getElementById('tplName');

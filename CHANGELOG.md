@@ -10,6 +10,49 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Añadido
 
+- **Builder y plantillas arrancan con los paneles cerrados y se abren desde
+  botones con nombre en la barra superior.** Antes `builderLeft` y `rightPanel`
+  nacían abiertos y ocupaban 280 + 340 px de entrada; además había botones
+  icónicos sueltos (uno junto al título y otro junto a Guardar). Ahora ambos
+  paneles llevan `collapsed`, `aria-hidden="true"` e `inert` en el HTML inicial.
+  En el **builder**, a la izquierda de «Recargar assets» y «Preview», hay cuatro
+  botones con texto: **Herramientas**, **Configuración**, **SEO** y
+  **Comentarios**. En **plantillas**, a la izquierda de «Versiones», hay dos:
+  **Herramientas** y **Configuración**. Cada botón abre su panel, se marca como
+  activo, actualiza `aria-expanded` y lo cierra si se pulsa otra vez. En el
+  panel derecho del builder, SEO deja de estar al final de Configuración y pasa
+  a ser una tercera pestaña propia (`Configuración | SEO | Comentarios`); los
+  botones superiores cambian de pestaña sin cerrar el panel y la X, Escape o
+  pulsar de nuevo el botón activo lo cierran. Medido en Edge headless a
+  1440×900: al entrar, los dos paneles miden 0 px, los botones se ven con su
+  nombre, el lienzo del builder ocupa 1440 px y siguen los 308 bloques.
+  Herramientas abre a 280 px; Configuración/SEO/Comentarios abren el panel
+  derecho a 340 px y cambian de pestaña; al cerrarlos vuelven a 0 px. En
+  plantillas, Herramientas y Configuración abren a 280 y 340 px y cierran
+  correctamente. La barra cabe a 1024, 1440 y 1920 px sin desbordar; en móvil
+  los botones de panel conservan su etiqueta y la barra admite desplazamiento
+  horizontal. Ficha y prueba:
+  `02-DOCS/wiki/ftd/paneles-builder-plantillas-barra-superior.md`,
+  `tests/paneles/editor-panels.php` (23 comprobaciones).
+- **Configuración del Sistema con pestañas agrupadas y distribuidas.**
+  `/admin/settings/` tenía once pestañas en una fila única sin salto: a 1440 px
+  la barra medía 1044 px de ancho pero su contenido 1340 px, así que «Colores»,
+  «CSS personalizado» y «Vista previa» quedaban fuera de la tarjeta. Ahora se
+  reparten en dos grupos con título y descripción —**Sistema** (General, SEO,
+  Cache, Correo) y **Web pública** (Identidad visual, Logotipos e iconos,
+  Favicon, Temas, Colores, CSS personalizado, Vista previa)— dentro de una
+  cuadrícula `repeat(auto-fit, minmax(138px, 1fr))` que se estira y envuelve
+  sola. Cada pestaña es un botón con icono en chip, etiqueta sin cortes a mitad
+  de palabra, hover, activo con acento y `:focus-visible`. La cabecera separa
+  título/descripción de los botones «Editar la portada» y «Editar el pie», que
+  ahora van juntos a la derecha. Teclado: solo la pestaña activa entra en el
+  orden de Tab (`tabindex` móvil) y flechas, Inicio y Fin cambian de pestaña y
+  mueven el foco. Medido en Edge headless: a **1440 px** las once pestañas caben
+  (scrollWidth 1044 = clientWidth 1044, 4 + 7 en dos grupos); a **1024 px** se
+  reparten 4 + 4 + 3; a **390 px** van en dos columnas, todas visibles.
+- **Ayuda del CSS personalizado actualizada:** indica que se carga en la web
+  pública y en el lienzo de GrapesJS, y que `:root` se aplica a
+  `body.public-site`.
 - **Chart.js 4.6.2 y las fuentes también desde el propio proyecto, y cero
   peticiones a terceros.** Con Chart.js local (panel de analítica y dashboard de
   seguridad) y las fuentes locales, ninguna vista del proyecto referencia ya un
@@ -60,6 +103,25 @@ El número de versión vive en `config/config.php` (`app_version`) y lo estampa
 
 ### Corregido
 
+- **El CSS personalizado con variables `:root` ya se aplica en la web pública y
+  en el lienzo de GrapesJS.** `PublicThemeService::scopeNodes()` conservaba los
+  comentarios dentro del preludio del selector. Con el CSS guardado
+  (`/* VARIABLES CSS */ :root { --color-verde-oscuro: #1B5E20; … }`) el primer
+  bloque salía como `body.public-site /* comentario */ :root { … }`: un `:root`
+  descendiente de `body`, que nunca coincide. Las variables no existían y las
+  utilidades que las usan no pintaban nada. Ahora los comentarios iniciales se
+  separan antes de clasificar el selector y se conservan delante de la regla; lo
+  mismo para `@media`/`@supports` precedidos de comentario y para comentarios
+  entre selectores de una lista. El CSS generado contiene
+  `body.public-site { --color-verde-oscuro: #1B5E20; … }`. Verificado en Edge
+  headless: en la web pública y en el iframe del builder,
+  `getComputedStyle(document.body).getPropertyValue('--color-verde-oscuro')`
+  devuelve `#1B5E20` y un elemento `.bg-verde-oscuro` computa
+  `rgb(27, 94, 32)`; el iframe lleva `public-site`, la hoja
+  `/public-theme.css?v=…` cargada y sigue mostrando 308 bloques. La versión
+  (sha1 del CSS generado + personalizado) cambia con la corrección, así que la
+  URL versionada de la hoja evita la caché anterior. Pruebas nuevas en
+  `tests/public-theme/service-test.php` y `tests/paneles/settings-tabs.php`.
 - **El builder y el editor de plantillas vuelven a mostrar los componentes de
   GrapesJS.** Al subir el núcleo a 0.23.9 se dejó `cssIcons: ''` para no pedir
   Font Awesome a un CDN, pero los botones internos de los paneles de GrapesJS

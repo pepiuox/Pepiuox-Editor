@@ -47,6 +47,9 @@
             const isActive = button.dataset.tab === id;
             button.classList.toggle('active', isActive);
             button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            // Tabulación ordenada: solo la pestaña activa entra en el orden de
+            // Tab; las demás se recorren con las flechas dentro del tablist.
+            button.tabIndex = isActive ? 0 : -1;
         });
         panes.forEach((pane) => {
             pane.classList.toggle('active', pane.dataset.tab === id);
@@ -64,8 +67,25 @@
         }
     };
 
-    tabButtons.forEach((button) => {
+    tabButtons.forEach((button, index) => {
         button.addEventListener('click', () => activateTab(button.dataset.tab));
+
+        button.addEventListener('keydown', (event) => {
+            const steps = {
+                ArrowRight: index + 1,
+                ArrowDown: index + 1,
+                ArrowLeft: index - 1,
+                ArrowUp: index - 1,
+                Home: 0,
+                End: tabButtons.length - 1,
+            };
+            if (!(event.key in steps)) return;
+
+            event.preventDefault();
+            const next = tabButtons[(steps[event.key] + tabButtons.length) % tabButtons.length];
+            activateTab(next.dataset.tab);
+            next.focus();
+        });
     });
 
     // Pestaña inicial: la del hash, o la que decidió el controlador por ?tab=.

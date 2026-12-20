@@ -1521,6 +1521,7 @@ CSS;
         foreach ($nodes as $node) {
             $prelude = $node['prelude'];
             $body    = $node['body'];
+            $leading = '';
 
             if ($body === null) {
                 // Suelto: @charset, un comentario final… se deja tal cual.
@@ -1528,21 +1529,33 @@ CSS;
                 continue;
             }
 
+            // Los comentarios que preceden a una regla se conservan, pero no
+            // pueden formar parte del selector: `/* … */ :root` no es `:root`
+            // y hacía que la regla quedara como `body.public-site :root`, que
+            // nunca coincide. Se separan antes de clasificar el preludio.
+            while (preg_match('/^\s*\/\*.*?\*\/\s*/s', $prelude, $comment)) {
+                $leading .= $comment[0];
+                $prelude = substr($prelude, strlen($comment[0]));
+            }
+            $prelude = trim($prelude);
+
             if ($prelude !== '' && $prelude[0] === '@') {
                 preg_match('/^@([a-zA-Z-]+)/', $prelude, $match);
                 $atRule = strtolower($match[1] ?? '');
                 if (in_array($atRule, ['media', 'supports', 'layer', 'container'], true)) {
-                    $out .= $prelude . " {\n" . self::scopeNodes(self::parseCssNodes($body), $scope) . "}\n";
+                    $out .= $leading . $prelude . " {\n" . self::scopeNodes(self::parseCssNodes($body), $scope) . "}\n";
                 } else {
                     // @keyframes, @font-face, @page: no admiten prefijo de selector.
-                    $out .= $prelude . ' {' . $body . "}\n";
+                    $out .= $leading . $prelude . ' {' . $body . "}\n";
                 }
                 continue;
             }
 
             $selectors = [];
             foreach (explode(',', $prelude) as $selector) {
-                $selector = trim($selector);
+                // Un comentario entre selectores (`h1, /* … */ h2`) no forma
+                // parte del selector: se quita solo para clasificarlo.
+                $selector = trim((string) preg_replace('/\/\*.*?\*\//s', '', $selector));
                 if ($selector === '') {
                     continue;
                 }
@@ -1563,7 +1576,7 @@ CSS;
                 continue;
             }
 
-            $out .= implode(', ', $selectors) . ' {' . $body . "}\n";
+            $out .= $leading . implode(', ', $selectors) . ' {' . $body . "}\n";
         }
 
         return $out;
